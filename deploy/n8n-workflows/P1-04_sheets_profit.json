@@ -1,0 +1,830 @@
+{
+  "name": "P1-04 | Sheets والربح",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "665acd62-5db9-4318-bc19-6c55baa90d28",
+      "name": "مدخل من P1-02 / P1-01",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "notes": "طلب جديد من P1-02، وتغيير حالة (order.status_changed) من P1-01.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// يوحّد المدخل: طلب جديد (جاي من P1-02) أو تغيير حالة (حدث order.status_changed جاي من P1-01).\nreturn $input.all().map(i => {\n  const j = i.json || {};\n  if (j.status === 'NEW_ORDER' && j.order_id) return { json: { kind: 'ORDER_NEW', ...j } };\n  const ev = j.body || {};\n  const o = (ev.data && ev.data.order) || {};\n  if (ev.type === 'order.status_changed' && o.order_id) {\n    return { json: { kind: 'STATE_CHANGE', event_id: ev.event_id || null, order_id: o.order_id, order_number: o.order_number || null,\n      new_state: o.status || null, occurred_at: ev.occurred_at || new Date().toISOString() } };\n  }\n  return { json: { kind: 'SKIP', reason: 'مدخل مش مفهوم' } };\n});\n"
+      },
+      "id": "a12b93f8-64c6-4bd6-aa42-36a74d0a84b0",
+      "name": "توحيد المدخل",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.kind }}",
+              "value2": "ORDER_NEW"
+            }
+          ]
+        }
+      },
+      "id": "83ccff26-cc47-498f-92ea-063ec84dfa7b",
+      "name": "طلب جديد؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.kind }}",
+              "value2": "STATE_CHANGE"
+            }
+          ]
+        }
+      },
+      "id": "a9f3cc7e-eea9-48ec-877d-1d15fa7080e1",
+      "name": "تغيير حالة؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        520
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4f7b5c5e-c8da-4aa3-94fb-b8c330ac43ee",
+      "name": "مدخل مش مفهوم (متسجّل في التنفيذ)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_orders"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.order_id }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "id": "454f329f-b58a-452c-a416-011554862f58",
+      "name": "بحث: الطلب متسجّل؟",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        120
+      ],
+      "notes": "بيدوّر في جدول rive_orders برقم الطلب.",
+      "notesInFlow": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// هل الطلب متسجّل قبل كده؟ (نتيجة البحث في جدول الطلبات). ويجهّز صف الطلب.\nconst rec = $('توحيد المدخل').first().json;\nconst found = $input.all().some(i => i.json && i.json.order_id);\n// الربح: تكلفة المنتجات مش موجودة في الموقع، فمفيش رقم بيتخترع. الربح بيتحسب لما التكلفة تتسجّل (P1-10).\nreturn [{ json: {\n  ...rec,\n  already_exists: found,\n  profit: null,\n  profit_status: 'INCOMPLETE_NO_COST',\n  utm_source: rec.utm && rec.utm.source ? rec.utm.source : null,\n  utm_campaign: rec.utm && rec.utm.campaign ? rec.utm.campaign : null,\n} }];\n"
+      },
+      "id": "d1205b31-4b82-48eb-b448-5142b1b9c8f4",
+      "name": "قرار التسجيل",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        120
+      ],
+      "notes": "الربح: INCOMPLETE_NO_COST لحد ما تتسجّل تكلفة المنتجات (مفيش رقم بيتخترع).",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.already_exists }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "29d2d4af-ea98-467d-ae98-c252e969b827",
+      "name": "مكرر؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "713e5102-c1fb-4624-97c2-1eb0ea124ddf",
+      "name": "مكرر (تخطي)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        240
+      ],
+      "notes": "الطلب ده اتسجّل قبل كده. مفيش تغيير.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_orders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "order_id": "={{ $json.order_id }}",
+            "order_number": "={{ $json.order_number }}",
+            "created_at": "={{ $json.occurred_at }}",
+            "is_test": "={{ $json.is_test }}",
+            "channel": "={{ $json.channel }}",
+            "payment_method": "={{ $json.payment_method }}",
+            "order_state": "={{ $json.order_state }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "phone": "={{ $json.phone_norm }}",
+            "governorate": "={{ $json.governorate }}",
+            "items_count": "={{ $json.items_count }}",
+            "subtotal": "={{ $json.subtotal }}",
+            "discount": "={{ $json.discount }}",
+            "shipping": "={{ $json.shipping }}",
+            "cod_fee": "={{ $json.cod_fee }}",
+            "total": "={{ $json.total }}",
+            "coupon_code": "={{ $json.coupon_code }}",
+            "utm_source": "={{ $json.utm_source }}",
+            "utm_campaign": "={{ $json.utm_campaign }}",
+            "profit": "={{ $json.profit }}",
+            "profit_status": "={{ $json.profit_status }}",
+            "status_updated_at": "={{ $json.occurred_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "order_number",
+              "displayName": "order_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_test",
+              "displayName": "is_test",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payment_method",
+              "displayName": "payment_method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "order_state",
+              "displayName": "order_state",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "governorate",
+              "displayName": "governorate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "items_count",
+              "displayName": "items_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subtotal",
+              "displayName": "subtotal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "discount",
+              "displayName": "discount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "shipping",
+              "displayName": "shipping",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cod_fee",
+              "displayName": "cod_fee",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "coupon_code",
+              "displayName": "coupon_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "utm_source",
+              "displayName": "utm_source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "utm_campaign",
+              "displayName": "utm_campaign",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "profit",
+              "displayName": "profit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "profit_status",
+              "displayName": "profit_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status_updated_at",
+              "displayName": "status_updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "id": "9433737f-57d4-49e8-919b-b8ff4394650e",
+      "name": "تسجيل الطلب",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_customers"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "phone",
+              "condition": "eq",
+              "keyValue": "={{ $('قرار التسجيل').first().json.phone_norm }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "id": "e37e6b34-ded7-49ce-9bb0-7bc094b4cbcf",
+      "name": "بحث: العميلة",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1820,
+        40
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $('قرار التسجيل').first().json.phone_ok }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "c0156130-968b-4567-9f55-446698addf9d",
+      "name": "رقم العميلة سليم؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// يحسب صف العميلة الجديد من الصف القديم (لو فيه) + الطلب اللي اتسجّل دلوقتي.\nconst rec = $('قرار التسجيل').first().json;\nconst prev = ($input.first() && $input.first().json) || {};\nconst has = !!prev.phone;\nconst at = rec.occurred_at || new Date().toISOString();\nreturn [{ json: {\n  phone: rec.phone_norm,\n  customer_name: rec.customer_name || (has ? prev.customer_name : null),\n  orders_count: (has ? Number(prev.orders_count) || 0 : 0) + 1,\n  total_spent: Math.round(((has ? Number(prev.total_spent) || 0 : 0) + (Number(rec.total) || 0)) * 100) / 100,\n  first_order_at: has ? prev.first_order_at : at,\n  last_order_at: at,\n  last_order_number: rec.order_number,\n} }];\n"
+      },
+      "id": "0d87072a-40b6-4d82-83af-bbfaa5fd9a00",
+      "name": "حساب صف العميلة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_customers"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "phone",
+              "condition": "eq",
+              "keyValue": "={{ $json.phone }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "phone": "={{ $json.phone }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "orders_count": "={{ $json.orders_count }}",
+            "total_spent": "={{ $json.total_spent }}",
+            "first_order_at": "={{ $json.first_order_at }}",
+            "last_order_at": "={{ $json.last_order_at }}",
+            "last_order_number": "={{ $json.last_order_number }}"
+          },
+          "matchingColumns": [
+            "phone"
+          ],
+          "schema": [
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "orders_count",
+              "displayName": "orders_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total_spent",
+              "displayName": "total_spent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_order_at",
+              "displayName": "first_order_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_order_at",
+              "displayName": "last_order_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_order_number",
+              "displayName": "last_order_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "id": "275f05f6-fc68-43fa-aa0d-f2dfc0387934",
+      "name": "تسجيل/تحديث العميلة",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2600,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b5e51101-9292-49ef-8ee1-e4547f26b718",
+      "name": "رقم العميلة مش سليم (الطلب اتسجّل بس)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2340,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_orders"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.order_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "order_state": "={{ $json.new_state }}",
+            "status_updated_at": "={{ $json.occurred_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "order_state",
+              "displayName": "order_state",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status_updated_at",
+              "displayName": "status_updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "id": "25570d40-78d4-4b82-8aec-c0a04d640b47",
+      "name": "تحديث حالة الطلب",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        420
+      ],
+      "notes": "لو الطلب مش موجود في الجدول مفيش حاجة بتتغير.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "content": "## P1-04 | سجل الطلبات والعملاء\nبيسجّل كل طلب جديد في جدول **rive_orders** (داخل n8n)، وبيحدّث صف العميلة في **rive_customers** (بالرقم الموحّد)، وبيحدّث حالة الطلب لما تتغير.\n\n**منع التكرار:** الطلب اللي اتسجّل قبل كده بيتخطى.\n**الربح:** مش متحسوب لسه (INCOMPLETE_NO_COST) لأن تكلفة المنتجات مش موجودة في الموقع. مفيش رقم بيتخترع. الحساب بيتبني مع P1-10 لما التكلفة تتسجّل.\n**Google Sheets:** مرآة للجدولين، بتتضاف بعد ما نكمّل ربط جوجل.\n\n**الجدولين لازم يتعملوا في n8n باسم rive_orders وrive_customers** (اتعملوا فعلاً).\n**مفيش رسايل ولا تنبيهات.**",
+        "height": 420,
+        "width": 600
+      },
+      "id": "170ec209-88f1-427b-a994-b6e49b52184c",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "مدخل من P1-02 / P1-01": {
+      "main": [
+        [
+          {
+            "node": "توحيد المدخل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "توحيد المدخل": {
+      "main": [
+        [
+          {
+            "node": "طلب جديد؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "طلب جديد؟": {
+      "main": [
+        [
+          {
+            "node": "بحث: الطلب متسجّل؟",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تغيير حالة؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تغيير حالة؟": {
+      "main": [
+        [
+          {
+            "node": "تحديث حالة الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "مدخل مش مفهوم (متسجّل في التنفيذ)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بحث: الطلب متسجّل؟": {
+      "main": [
+        [
+          {
+            "node": "قرار التسجيل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قرار التسجيل": {
+      "main": [
+        [
+          {
+            "node": "مكرر؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "مكرر؟": {
+      "main": [
+        [
+          {
+            "node": "مكرر (تخطي)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تسجيل الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تسجيل الطلب": {
+      "main": [
+        [
+          {
+            "node": "بحث: العميلة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بحث: العميلة": {
+      "main": [
+        [
+          {
+            "node": "رقم العميلة سليم؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رقم العميلة سليم؟": {
+      "main": [
+        [
+          {
+            "node": "حساب صف العميلة",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "رقم العميلة مش سليم (الطلب اتسجّل بس)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حساب صف العميلة": {
+      "main": [
+        [
+          {
+            "node": "تسجيل/تحديث العميلة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp104"
+}

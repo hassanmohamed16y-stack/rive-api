@@ -1,0 +1,27 @@
+# gitleaks triage: one fingerprint per false positive, each with its reason.
+# Policy: no allowlist by path or by rule in .gitleaks.toml; a new finding is triaged by a person and added HERE, never wider.
+# No secret value is written in this file (fingerprints are commit:file:rule:line). Real secrets found: none.
+# Triage of the initial import (placeholder database URLs in examples/docs and fake keys in test fixtures). One fingerprint per finding; no path or rule allowlist. Real secrets found: none.
+8164e4667cf66221448f5b285d4d9066f8587e88:.env.example:rive-db-url-with-password:31
+8164e4667cf66221448f5b285d4d9066f8587e88:.env.example:rive-db-url-with-password:34
+8164e4667cf66221448f5b285d4d9066f8587e88:README.md:rive-db-url-with-password:58
+8164e4667cf66221448f5b285d4d9066f8587e88:docs/BACKUP.md:rive-db-url-with-password:45
+8164e4667cf66221448f5b285d4d9066f8587e88:docs/BACKUP.md:rive-db-url-with-password:62
+8164e4667cf66221448f5b285d4d9066f8587e88:docs/ENV_VARIABLES.md:rive-db-url-with-password:17
+8164e4667cf66221448f5b285d4d9066f8587e88:docs/ENV_VARIABLES.md:rive-db-url-with-password:50
+8164e4667cf66221448f5b285d4d9066f8587e88:scripts/env-registry.json:rive-db-url-with-password:227
+8164e4667cf66221448f5b285d4d9066f8587e88:scripts/env-registry.json:rive-db-url-with-password:237
+8164e4667cf66221448f5b285d4d9066f8587e88:src/auth/two-factor.replay.db.integration.spec.ts:generic-api-key:14
+8164e4667cf66221448f5b285d4d9066f8587e88:src/config/environment.validation.spec.ts:rive-db-url-with-password:7
+8164e4667cf66221448f5b285d4d9066f8587e88:src/orders/orders.idempotency-and-coupons.spec.ts:generic-api-key:10
+8164e4667cf66221448f5b285d4d9066f8587e88:src/payment/payment.controller.spec.ts:generic-api-key:97
+8164e4667cf66221448f5b285d4d9066f8587e88:src/payment/paymob.service.spec.ts:generic-api-key:138
+8164e4667cf66221448f5b285d4d9066f8587e88:src/payment/paymob.service.spec.ts:generic-api-key:149
+8164e4667cf66221448f5b285d4d9066f8587e88:src/payment/paymob.service.spec.ts:generic-api-key:181
+8164e4667cf66221448f5b285d4d9066f8587e88:src/payment/paymob.service.spec.ts:generic-api-key:256
+8164e4667cf66221448f5b285d4d9066f8587e88:src/payment/paymob.service.spec.ts:generic-api-key:265
+8164e4667cf66221448f5b285d4d9066f8587e88:src/security/db-transfer-scripts.spec.ts:rive-db-url-with-password:132
+# Triage 2026-12-17: placeholder database URL in the docs table (the password is a plain placeholder word, not a credential). Real secret: no.
+035185bf80ed1d28ac86315109d7348ae0850847:docs/ENV_VARIABLES.md:rive-db-url-with-password:52
+# Triage 2026-12-17: fixed throwaway JWT secret that the integration test sets on process.env for itself. Real secret: no.
+f94846e6c17b05fd1fbbe65809a0c7bf1f77906d:src/visits/visits.db.integration.spec.ts:generic-api-key:24

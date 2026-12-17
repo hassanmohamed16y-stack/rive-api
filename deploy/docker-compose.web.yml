@@ -1,0 +1,59 @@
+# Adds the storefront (Next.js) and the admin dashboard (static) to the lite server.
+# Use together with the lite file:
+#   docker compose -f docker-compose.lite.yml -f docker-compose.web.yml <command>
+# Needs Docker Compose 2.24+ (for !override).
+
+services:
+  admin:
+    restart: unless-stopped
+    # Hardened: unprivileged nginx (see admin.Dockerfile), no capabilities.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    build:
+      context: ../../rive-admin
+      dockerfile: ../rive-backend/deploy/dockerfiles/admin.Dockerfile
+      args:
+        VITE_API_URL: https://api.${DOMAIN}
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  store:
+    restart: unless-stopped
+    # Hardened. USER node is set in the Dockerfile. The root filesystem stays writable on purpose: Next writes its page and fetch
+    # caches under .next (ISR), so read_only: true breaks cache refresh (measured with an unprivileged user on a read-only tree).
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    build:
+      context: ../../rive-store
+      dockerfile: ../rive-backend/deploy/dockerfiles/store.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}
+        NEXT_PUBLIC_SEND_UTM: ${NEXT_PUBLIC_SEND_UTM:-true}
+    mem_limit: 600m
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.${DOMAIN}
+      # Signs the guest session cookie (store lib/guest-session.ts). Empty = unsigned ids. Set a 32+ char random value (docs/OWNER_CHECKLIST.md).
+      GUEST_SESSION_SECRET: ${GUEST_SESSION_SECRET:-}
+      # Same meaning as TRUST_PROXY_HOPS, for the store gateway (1 = Caddy only, 2 = Cloudflare + Caddy).
+      GUEST_TRUST_PROXY_HOPS: ${GUEST_TRUST_PROXY_HOPS:-1}
+      # D3: anonymous visit counter (consented visitors only). false until the privacy text has been reviewed.
+      VISIT_COUNTER_ENABLED: ${VISIT_COUNTER_ENABLED:-false}
+      # Pages are rendered by talking to the backend inside Docker, not over the internet.
+      API_INTERNAL_URL: http://backend:3000
+      NODE_OPTIONS: "--max-old-space-size=400"
+    depends_on:
+      - backend
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  caddy:
+    volumes: !override
+      - ./Caddyfile.web:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - admin
+      - store

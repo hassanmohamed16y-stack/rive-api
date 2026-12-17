@@ -1,0 +1,423 @@
+{
+  "name": "[B] P2-11 | تسوية COD",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e02f86bc-5abf-4738-8b82-654525a2f364",
+      "name": "تشغيل يدوي (تجريبي)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "notes": "نقطة البداية التجريبية. بعد الربط تتبدل بالمدخلات الحقيقية.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "8208cc73-a68b-48cf-84d3-316408084611",
+      "name": "[معطّل] جدولة يومية",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ],
+      "notes": "بعد الربط: تشغيل تلقائي كل يوم.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "15c18b3a-0464-4845-bdf4-845fc23b6497",
+      "name": "[معطّل] شركة الشحن: تحويلات COD",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ],
+      "notes": "بعد الربط: كشف تحويلات COD لكل شركة.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "3fe19b33-6edf-4acc-beb1-96c0645f9d8d",
+      "name": "[معطّل] Sheets: طلبات COD المسلّمة",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        780
+      ],
+      "notes": "بعد الربط: طلبات COD اللي اتسلمت.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// طلبات COD اتسلمت، وتحويلات شركات الشحن. كل الأرقام للتجربة بس. الأيام بتوقيت القاهرة.\nconst o = (id, carrier, amount, delivered) => ({ id, carrier, amount, delivered_at: delivered });\nreturn [{ json: { test_now: '2026-09-19T20:00:00Z',\n  orders: [o('A1', 'TEST_C1', 200, '2026-09-10T10:00:00Z'), o('A2', 'TEST_C1', 100, '2026-09-12T10:00:00Z'), o('A3', 'TEST_C1', 300, '2026-09-18T10:00:00Z'),\n           o('A4', 'TEST_C2', 400, '2026-09-11T10:00:00Z'), o('A5', 'TEST_C2', 150, '2026-09-12T10:00:00Z'),\n           { ...o('A6', 'TEST_C1', 999, '2026-09-01T10:00:00Z'), is_test: true }],\n  remittances: [\n    { carrier: 'TEST_C1', ref: 'REM-1', lines: [{ order_id: 'A1', net: 198 }, { order_id: 'A2', net: 99 }] },\n    { carrier: 'TEST_C2', ref: 'REM-2', lines: [{ order_id: 'A4', net: 390 }, { order_id: 'A99', net: 50 }] },\n  ] } }];"
+      },
+      "id": "85a0eef4-c251-41f8-b644-b6f1ce1457b4",
+      "name": "بيانات تجريبية",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "notes": "5 طلبات COD وتحويلين: سليم، ومبلغ أقل، وطلب ما اتحوّلش، وسطر لطلب مجهول، ومعلّق.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// مفاتيح التشغيل. بعد الربط تتقرا من جدول flags في قاعدة n8n.\n// غيّري P2_11_ENABLED إلى false وشغّلي تاني للتأكد إن المفتاح بيقفل الـ workflow.\nconst FLAGS = { P2_11_ENABLED: true, TEST_MODE: $env.ALLOW_TEST_MODE === 'true' };\nreturn $input.all().map(i => ({ json: { ...i.json, enabled: FLAGS.P2_11_ENABLED, test_mode: FLAGS.TEST_MODE } }));"
+      },
+      "id": "944abec5-f325-4baa-96be-092ec599d2f4",
+      "name": "قراءة مفتاح التشغيل",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "notes": "أول خطوة: مفتاح التشغيل والوضع التجريبي.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.enabled }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "28b3ccce-10f6-45cc-b3b3-6258147771ca",
+      "name": "P2-11 شغال؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        300
+      ],
+      "notes": "لو المفتاح مقفول، الـ workflow بتقف هنا.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "54ce76f0-693b-47ac-90df-70be84d66fde",
+      "name": "متوقف بمفتاح الإيقاف",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        560
+      ],
+      "notes": "مفيش أي معالجة بتحصل لما المفتاح مقفول.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// خانات فاضلة: المصادر الحقيقية بتتحدد وقت الربط. من غيرها خارج التجربة الـ workflow بتتوقف بأمان.\nconst ORDERS_SOURCE = '';\nconst REMITTANCES_SOURCE = '';\nreturn $input.all().map(i => {\n  const j = i.json;\n  if (!j.test_mode) return { json: { ...j, status: 'REJECTED_NOT_CONFIGURED' } };\n  return i;\n});"
+      },
+      "id": "8e0aa48a-8c45-414d-aac3-90beaae827b6",
+      "name": "التحقق وتجهيز المدخلات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ],
+      "notes": "خارج التجربة بيتوقف لحد ما المصادر تتحدد.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// تسوية COD مع شركة الشحن: كل طلب COD اتسلم وعدّى عليه ميعاد التحويل لازم يظهر في تحويل الشركة بالصافي المتوقع (بعد رسوم COD).\n// بيكشف: طلب اتسلم ومتحوّلش، ومبلغ أقل من المتوقع، وسطر لطلب مش موجود. وبيحسب COD المعلّق وتوقع دخول الأيام الجاية (المتأخر مش بيتحسب).\n// خانات فاضلة: COD_FEE_RULE (رسوم COD)، REMITTANCE_LAG_DAYS (بعد كام يوم من التسليم الشركة بتحوّل)، THRESHOLD_COD_PENDING (حد التنبيه)،\n// FORECAST_HORIZON_DAYS (أيام التوقع). القيم التجريبية للتجربة بس.\nconst COD_FEE_RULE = null, REMITTANCE_LAG_DAYS = null, THRESHOLD_COD_PENDING = null, FORECAST_HORIZON_DAYS = null;\nconst TEST = { fee: { percent: 1, fixed: 0 }, lag: 3, pending: 400, horizon: 7 };\nconst cairoDate = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);\nconst addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };\nconst r2 = x => Math.round(x * 100) / 100;\nreturn $input.all().map(i => {\n  const j = i.json;\n  if (j.status) return { json: { ...j, actions: [], alerts: [], records: [] } };\n  const cfg = j.test_mode ? TEST : { fee: COD_FEE_RULE, lag: REMITTANCE_LAG_DAYS, pending: THRESHOLD_COD_PENDING, horizon: FORECAST_HORIZON_DAYS };\n  if (!cfg.fee || cfg.lag === null || cfg.pending === null || cfg.horizon === null) return { json: { ...j, ref: 'COD', status: 'REJECTED_NOT_CONFIGURED' } };\n  const nowD = new Date(j.test_mode && j.test_now ? j.test_now : Date.now());   // P2d-25\n  if (Number.isNaN(nowD.getTime())) return { json: { ...j, ref: 'COD', status: 'REJECTED_BAD_PAYLOAD' } };\n  const today = cairoDate(nowD), cutoff = addDays(today, -cfg.lag), endDay = addDays(today, cfg.horizon);\n  const expNet = a => r2(a - (a * cfg.fee.percent / 100 + cfg.fee.fixed));\n  const realOrders = j.orders.filter(o => o.is_test !== true);   // COD التجريبي عمره ما بيتحوّل، فمايتحسبش\n  const byId = Object.fromEntries(realOrders.map(o => [o.id, o]));\n  const alerts = [], remitted = {}, lines = [];\n  for (const r of j.remittances) for (const l of r.lines) {\n    const o = byId[l.order_id];\n    if (!o) { alerts.push({ code: 'COD_UNKNOWN_ORDER', ref: l.order_id }); continue; }\n    remitted[o.id] = l.net;\n    if (r2(l.net) !== expNet(o.amount)) { alerts.push({ code: 'COD_AMOUNT_MISMATCH', ref: o.id }); lines.push(o.id + ':MISMATCH:' + r2(l.net - expNet(o.amount))); } else lines.push(o.id + ':OK');\n  }\n  let pending_total = 0; const forecast = {};\n  for (const o of realOrders) {\n    if (remitted[o.id] !== undefined) continue;\n    pending_total += o.amount;\n    const due = addDays(cairoDate(new Date(o.delivered_at)), cfg.lag);\n    if (due <= cutoff || due < today) { alerts.push({ code: 'COD_NOT_REMITTED', ref: o.id }); lines.push(o.id + ':MISSING'); }\n    else if (due <= endDay) { forecast[due] = r2((forecast[due] || 0) + expNet(o.amount)); lines.push(o.id + ':PENDING'); }\n  }\n  if (pending_total >= cfg.pending) alerts.push({ code: 'COD_PENDING_ABOVE_LIMIT', ref: 'ALL' });\n  return { json: { ...j, ref: 'COD', status: 'COD_SETTLEMENT_DONE', alerts, extra: [{ kind: 'COD_REPORT', lines: lines.sort(), pending_total, forecast }] } };\n});"
+      },
+      "id": "29cfc908-3624-4a7c-98a2-7ea4affc990a",
+      "name": "تسوية COD وتوقع التدفق",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        300
+      ],
+      "notes": "مقارنة التحويلات بالمتوقع، والمعلّق، وتوقع الأيام الجاية.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nconst alert = (code, ref, j) => out.push({ json: { kind: 'ALERT', alert_source: 'P2-11', alert_code: code, alert_ref: ref, test_mode: j.test_mode } });\nfor (const i of $input.all()) {\n  const j = i.json, s = j.status;\n  if (j.kind === 'FINAL') { out.push({ json: j }); continue; }\n  if (s === 'REJECTED_NOT_CONFIGURED') { alert(s, '-', j); continue; }\n  const ref = j.ref === undefined ? '-' : j.ref;\n  out.push({ json: { kind: 'RESULT', ref, status: s, test_mode: j.test_mode } });\n  if (s === 'REJECTED_BAD_PAYLOAD') alert(s, '-', j);\n  (j.actions || []).forEach(a => out.push({ json: { kind: 'ACTION', ref, action: a.action, value: a.value === undefined ? null : a.value, test_mode: j.test_mode } }));\n  (j.records || []).forEach(r => out.push({ json: { ...r, kind: 'RECORD', ref, test_mode: j.test_mode } }));\n  if (j.message_key) out.push({ json: { kind: 'MESSAGE', ref, template: j.message_key, test_mode: j.test_mode } });\n  (j.alerts || []).forEach(a => alert(a.code, a.ref === undefined ? ref : a.ref, j));\n  (j.extra || []).forEach(x => out.push({ json: { ...x, test_mode: j.test_mode } }));\n}\nreturn out;"
+      },
+      "id": "fd2b0f1b-e335-43cd-873c-c3b21cbf9c27",
+      "name": "تجهيز المخرجات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ],
+      "notes": "كل نتيجة وتنبيه وإجراء: عناصر منفصلة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'COD_REPORT' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "b18c41d8-1531-4a0b-995c-9ff4f6018e93",
+      "name": "تقرير COD؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        100
+      ],
+      "notes": "نتيجة التسوية والتوقع.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "16b392ce-50d9-41c5-9447-b0aad5656a12",
+      "name": "[معطّل] Sheets: تاب cod_settlement",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        60
+      ],
+      "notes": "بعد الربط: تسجيل التسوية والتوقع.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "71e02115-6c3f-4694-977c-6d2561b1c184",
+      "name": "[معطّل] حفظ سطر في قائمة 🟢 (P1-06)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2340,
+        60
+      ],
+      "notes": "بعد الربط: COD المعلّق في التقرير اليومي.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'ALERT' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "017eeaab-cc66-4a94-941c-6a635f372931",
+      "name": "تنبيه؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        300
+      ],
+      "notes": "التنبيهات.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "eba31470-97c4-4daa-bed9-f60df46f8f17",
+      "name": "[معطّل] تنبيه عبر P1-05",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        260
+      ],
+      "notes": "بعد الربط: تنبيه عبر P1-05.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// فحص ذاتي للبيانات التجريبية.\nconst items = $input.all().map(i => i.json);\nconst same = (a, b) => JSON.stringify(a) === JSON.stringify(b);\nconst R = items.filter(j => j.kind === 'RESULT').map(j => j.ref + ':' + j.status);\nconst A = items.filter(j => j.kind === 'ACTION').map(j => j.ref + ':' + j.action + (j.value === null ? '' : ':' + j.value));\nconst M = items.filter(j => j.kind === 'MESSAGE').map(j => j.ref + ':' + j.template);\nconst REC = items.filter(j => j.kind === 'RECORD').map(j => j.ref + ':' + (j.tab || '-'));\nconst AL = items.filter(j => j.kind === 'ALERT').map(j => j.alert_code + '|' + j.alert_ref).sort();\nconst EXP = {\"results\": [\"COD:COD_SETTLEMENT_DONE\"], \"alerts\": [\"COD_AMOUNT_MISMATCH|A4\", \"COD_UNKNOWN_ORDER|A99\", \"COD_NOT_REMITTED|A5\", \"COD_PENDING_ABOVE_LIMIT|ALL\"]};\nconst check = {};\ncheck.results = same(R, EXP.results);\ncheck.alerts = same(AL, EXP.alerts.slice().sort());\nconst rep = items.find(j => j.kind === 'COD_REPORT') || {};\ncheck.lines = same(rep.lines, ['A1:OK', 'A2:OK', 'A3:PENDING', 'A4:MISMATCH:-6', 'A5:MISSING']);\ncheck.pending = rep.pending_total === 450 && same(rep.forecast, { '2026-09-21': 297 });\nconst isTest = items.every(j => j.test_mode === true);\nreturn [{ json: { check, self_test: isTest ? (Object.values(check).every(v => v === true) ? 'PASS' : 'FAIL') : 'N/A' } }];"
+      },
+      "id": "8c1f4bb8-ca50-4e02-b683-c7392c7361ee",
+      "name": "ملخص وفحص ذاتي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        600
+      ],
+      "notes": "بيقارن النتايج بالمتوقع: PASS أو FAIL.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "content": "## [B] P2-11 | تسوية COD والتدفق النقدي\nكل طلب COD اتسلم وعدّى ميعاد التحويل لازم يظهر في تحويل شركة الشحن بالصافي المتوقع بعد رسوم COD. بينبّه لو طلب ما اتحوّلش، أو مبلغ أقل من المتوقع، أو سطر لطلب مش موجود، أو COD المعلّق عدّى حد. وبيوقّع دخول الفلوس في الأيام الجاية.\n\n**Inactive: من غير Credentials.**\n\n**قرارات مطلوبة:** D9 (شركة الشحن) ورسوم COD.\n\n**خانات فاضلة:** COD_FEE_RULE، REMITTANCE_LAG_DAYS، THRESHOLD_COD_PENDING، FORECAST_HORIZON_DAYS، مصادر القراءة.\n\n**الأرقام والأسماء في التجربة للتجربة بس.**\n\n**النتيجة المتوقعة:** self_test = PASS",
+        "height": 760,
+        "width": 680
+      },
+      "id": "7dbab1d5-bd2d-4fe1-a043-c753c75652a2",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -560
+      ]
+    }
+  ],
+  "connections": {
+    "تشغيل يدوي (تجريبي)": {
+      "main": [
+        [
+          {
+            "node": "بيانات تجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بيانات تجريبية": {
+      "main": [
+        [
+          {
+            "node": "قراءة مفتاح التشغيل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة مفتاح التشغيل": {
+      "main": [
+        [
+          {
+            "node": "P2-11 شغال؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P2-11 شغال؟": {
+      "main": [
+        [
+          {
+            "node": "التحقق وتجهيز المدخلات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "متوقف بمفتاح الإيقاف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التحقق وتجهيز المدخلات": {
+      "main": [
+        [
+          {
+            "node": "تسوية COD وتوقع التدفق",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تسوية COD وتوقع التدفق": {
+      "main": [
+        [
+          {
+            "node": "تجهيز المخرجات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تقرير COD؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] Sheets: تاب cod_settlement",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "[معطّل] Sheets: تاب cod_settlement": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] حفظ سطر في قائمة 🟢 (P1-06)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تنبيه؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] تنبيه عبر P1-05",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "تجهيز المخرجات": {
+      "main": [
+        [
+          {
+            "node": "تقرير COD؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تنبيه؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ملخص وفحص ذاتي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "wfp211"
+}

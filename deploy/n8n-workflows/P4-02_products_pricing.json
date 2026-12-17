@@ -1,0 +1,106 @@
+{
+  "name": "P4-02 | حركة المنتجات",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 11,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "291bfe40-7a36-4340-8b03-1348409ff0d0",
+      "name": "كل يوم 11:30 (القاهرة)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// P4-02: حركة المنتجات. كل أحد: الأكتر مبيعًا في الأسبوع. وكل أحد برضه: منتجات مخزونها موجود ومتباعتش من 30 يوم (راكدة).\n// ده اقتراحات للقراءة بس، مابيغيّرش أسعار ولا بيعمل عروض لوحده.\nconst SRC = 'P4-02';\nconst STALE_DAYS = 30;\nconst alert = (code, ref, text) => ({ json: { alert_source: SRC, alert_code: code, alert_ref: String(ref), text } });\nconst rive = path => __gw('rive', 'GET', path);\n// RIV-REV-041/043: the agent feeds are paged (next_cursor). Read EVERY page; any failed page or an unfinished walk gives null so\n// the workflow raises its own \"could not read\" alert instead of reporting numbers computed from the first page only.\nconst riveAll = async (path) => {\n  const rows = [];\n  let cursor;\n  for (let page = 0; page < 60; page++) {\n    const r = await rive(path + (cursor ? (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(cursor) : ''));\n    if (r.statusCode !== 200 || !r.body || !Array.isArray(r.body.data)) return null;\n    rows.push(...r.body.data);\n    if (!r.body.has_more || !r.body.next_cursor) return rows;\n    cursor = r.body.next_cursor;\n  }\n  return null;\n};\nconst egp = p => (Math.round(Number(p) || 0) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });\nconst cairoDay = () => new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Africa/Cairo' });\nconst sd = $getWorkflowStaticData('global');\nconst label = (p, v) => `${p.name} - ${v.sku}${v.size ? ' (' + v.size + ')' : ''}`;\nconst loadProducts = async () => {\n  const all = await riveAll('/products');\n  if (all === null) return null;\n  return all.filter(p => p && (p.status === 'ACTIVE' || p.status === 'PUBLISHED'));\n};\nif (cairoDay() !== 'Sun') return [];\nconst weekKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });\nif (sd.weekly === weekKey) return [];\nconst products = await loadProducts();\nif (products === null) return [alert('STALE_PRODUCT', 'products', '🟡 ماقدرتش أقرا المنتجات من الموقع. تقرير حركة المنتجات اتأجل.')];\nif (!products.length) return [];\nconst since = new Date(Date.now() - STALE_DAYS * 86400000).toISOString();\nconst ordersAll = await riveAll('/orders?since=' + encodeURIComponent(since) + '&limit=200');\nconst r = { body: { data: ordersAll || [] } };\nif (ordersAll === null) return [alert('STALE_PRODUCT', 'orders', '🟡 ماقدرتش أقرا الطلبات. تقرير حركة المنتجات اتأجل.')];\nsd.weekly = weekKey;\nconst partial = false;   // الطلبات بتيجي من الأقدم، فلو وصلنا 200 ممكن نكون فاتنا الأحدث\nconst weekAgo = Date.now() - 7 * 86400000, staleAt = Date.now() - STALE_DAYS * 86400000;\nconst sold30 = new Map(), sold7 = new Map();\nfor (const o of r.body.data) {\n  if (!o || ['CANCELLED', 'REFUNDED'].includes(String(o.backend_status || o.status))) continue;\n  const t = new Date(o.created_at).getTime();\n  for (const l of (o.lines || [])) {\n    const q = Number(l.qty) || 0;\n    if (t >= staleAt) sold30.set(l.product_id, (sold30.get(l.product_id) || 0) + q);\n    if (t >= weekAgo) sold7.set(l.product_id, (sold7.get(l.product_id) || 0) + q);\n  }\n}\nconst out = [];\nconst top = products.map(p => ({ p, q: sold7.get(p.product_id) || 0 })).filter(x => x.q > 0).sort((a, b) => b.q - a.q).slice(0, 5);\nout.push(alert('TOP_SELLERS_WEEKLY', weekKey, top.length\n  ? '🟢 الأكتر مبيعًا الأسبوع ده:\\n' + top.map(x => `• ${x.p.name}: ${x.q} قطعة`).join('\\n') + (partial ? '\\n⚠️ فيه 200 طلب أو أكتر، فالترتيب جزئي.' : '')\n  : '🟢 مفيش مبيعات الأسبوع ده.'));\nif (!partial) {\n  for (const p of products) {\n    const stock = (p.variants || []).reduce((s, v) => s + (v.available === false ? 0 : Math.max(0, Number(v.stock) || 0)), 0);\n    const oldEnough = new Date(p.created_at).getTime() <= staleAt;\n    if (stock > 0 && oldEnough && !sold30.get(p.product_id)) {\n      out.push(alert('STALE_PRODUCT', p.slug, `🟢 \"${p.name}\" راكد: ${stock} قطعة في المخزون ومتباعش من ${STALE_DAYS} يوم. ممكن يستاهل عرض أو إعلان.`));\n    }\n  }\n}\nreturn out;\n"
+      },
+      "id": "933c7296-4186-47b5-a32f-7d34306691fa",
+      "name": "حركة المنتجات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "5dd0dd94-9fb2-4fa5-b87a-1cd9fa9a0bcb",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P4-02 | حركة المنتجات\nكل أحد: الأكتر مبيعًا في الأسبوع، والمنتجات الراكدة (مخزون موجود ومتباعتش من 30 يوم).\nاقتراحات للقراءة بس: مابيغيّر أسعار ولا بيعمل عروض لوحده.",
+        "height": 260,
+        "width": 520
+      },
+      "id": "99839b61-c4be-44bd-bd08-fdbbaa9b36b3",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "كل يوم 11:30 (القاهرة)": {
+      "main": [
+        [
+          {
+            "node": "حركة المنتجات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حركة المنتجات": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp402"
+}

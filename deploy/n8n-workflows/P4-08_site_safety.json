@@ -1,0 +1,364 @@
+{
+  "name": "P4-08 | سلامة الموقع",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {
+          "rawBody": true
+        },
+        "path": "rive-backup",
+        "responseMode": "onReceived"
+      },
+      "id": "bf6660f9-0122-483d-b383-9acbf178d44d",
+      "name": "Webhook (rive-backup)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "85f93067-e376-468f-99ee-186fb1a2eec0"
+    },
+    {
+      "parameters": {
+        "jsCode": "// يبني { raw_body, headers } من الطلب. النص الخام لازم يكون نفس البايتات اللي اتوقّعت.\nconst out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const j = items[i].json || {};\n  const h = {};\n  for (const [k, v] of Object.entries(j.headers || {})) h[String(k).toLowerCase()] = Array.isArray(v) ? v[0] : v;\n  let raw = '';\n  try {\n    if (items[i].binary && items[i].binary.data) {\n      const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n      raw = buf.toString('utf8');\n    }\n  } catch (e) { raw = ''; }\n  out.push({ json: { raw_body: raw, headers: h } });\n}\nreturn out;"
+      },
+      "id": "9b563f69-6e35-4bfd-8fd4-ca201ae730aa",
+      "name": "تجهيز الطلب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_backups"
+        },
+        "returnAll": true
+      },
+      "id": "86963c10-21e0-40bc-b5bb-82a556f5d9a6",
+      "name": "قراءة سجل النسخ",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        520,
+        200
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// يتأكد من توقيع السكريبت (HMAC بنفس سر الباك إند) ويسجّل آخر نتيجة نسخة احتياطية.\n// FAILED يعمل تنبيه 🔴 BACKUP_FAILED فورًا. التوقيع الغلط 🔴 REJECTED_SIGNATURE.\nconst req = $('تجهيز الطلب').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.name);\nconst h = req.headers || {}, raw = req.raw_body || '';\nconst ts = Number(h['x-rive-timestamp']), sig = String(h['x-rive-signature'] || '');\nconst now = Math.floor(Date.now() / 1000);\nconst rej = (why) => [{ json: { row: null, alerts: [{ alert_source: 'P4-08', alert_code: 'REJECTED_SIGNATURE', alert_ref: 'backup', text: `🔴 طلب نسخة احتياطية بتوقيع غير صحيح (${why}).` }] } }];\nif (!raw) return rej('no_raw_body');\nif (!Number.isFinite(ts) || Math.abs(now - ts) > 300) return rej('stale_timestamp');\nconst vr = await __gw('rive', 'POST', '/webhook-signature/verify', { body: { timestamp: ts, signature: sig, raw_body: raw } });\nif (!(vr && vr.statusCode === 200 && vr.body && vr.body.ok === true)) return rej((vr && vr.statusCode === 200 && vr.body && vr.body.reason) || 'verify_unavailable');\nlet b; try { b = JSON.parse(raw); } catch (e) { return rej('bad_json'); }\nconst name = String(b.name || 'n8n').slice(0, 40);\nconst status = b.status === 'OK' ? 'OK' : 'FAILED';\nconst detail = String(b.detail || '').slice(0, 200);\nconst prev = rows.find(r => r.name === name) || {};\nconst nowIso = new Date().toISOString();\nconst row = { name, last_status: status, last_at: nowIso, last_ok_at: status === 'OK' ? nowIso : (prev.last_ok_at || ''), last_detail: detail };\nconst alerts = status === 'OK' ? [] : [{ alert_source: 'P4-08', alert_code: 'BACKUP_FAILED', alert_ref: name, text: `🔴 النسخة الاحتياطية (${name}) فشلت: ${detail || 'من غير تفاصيل'}. آخر نسخة ناجحة: ${prev.last_ok_at || 'غير معروف'}.` }];\nreturn [{ json: { row, alerts } }];"
+      },
+      "id": "5aa88a5e-2e0f-4e79-b390-3c14b12d9ea7",
+      "name": "فحص التوقيع وتسجيل النتيجة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter(i => i.json.row).map(i => ({ json: i.json.row }));"
+      },
+      "id": "2eb696de-fc12-49a6-87a8-d2e5586e4674",
+      "name": "تجهيز الصف",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_backups"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "name",
+              "condition": "eq",
+              "keyValue": "={{ $json.name }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.name }}",
+            "last_status": "={{ $json.last_status }}",
+            "last_at": "={{ $json.last_at }}",
+            "last_ok_at": "={{ $json.last_ok_at }}",
+            "last_detail": "={{ $json.last_detail }}"
+          },
+          "matchingColumns": [
+            "name"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "a00ad336-8cde-4bc0-bedc-a72998111091",
+      "name": "حفظ آخر نتيجة",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().flatMap(i => (i.json.alerts || []).map(a => ({ json: a })));"
+      },
+      "id": "a68049f6-486f-447d-9940-c9f96260e99c",
+      "name": "تجهيز تنبيهات الطلب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "7ec813f6-dc7d-4ad3-a0dc-04692fa0ca27",
+      "name": "تسليم لـ P1-05 (من الطلب)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1300,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * *"
+            }
+          ]
+        }
+      },
+      "id": "b14f9302-e5bf-42b8-86b9-ad71fa779b74",
+      "name": "كل يوم 10 الصبح",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_backups"
+        },
+        "returnAll": true
+      },
+      "id": "83a88f96-ee2b-49a2-a467-2b87d8af2c94",
+      "name": "قراءة سجل النسخ (يومي)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        260,
+        560
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// كل يوم: لو مفيش نسخة ناجحة من أكتر من BACKUP_MAX_GAP_HOURS ساعة = 🔴.\n// لو مفيش أي تسجيل لسه (السكريبت لسه ماشتغلش بعد التحديث) = 🟡 بس.\nconst BACKUP_MAX_GAP_HOURS = 48;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.name);\nconst r = rows.find(x => x.name === 'n8n');\nif (!r) return [{ json: { alert_source: 'P4-08', alert_code: 'BACKUP_NOT_REPORTED', alert_ref: 'n8n', text: '🟡 لسه مفيش أي تسجيل لنسخة احتياطية (n8n). اتأكدي إن cron بتاع backup-n8n.sh شغال.' } }];\nconst ok = r.last_ok_at ? new Date(r.last_ok_at).getTime() : 0;\nconst hours = ok ? Math.floor((Date.now() - ok) / 3600000) : null;\nif (!ok || hours > BACKUP_MAX_GAP_HOURS) return [{ json: { alert_source: 'P4-08', alert_code: 'BACKUP_FAILED', alert_ref: 'n8n:gap', text: `🔴 مفيش نسخة احتياطية ناجحة ${ok ? 'من ' + hours + ' ساعة' : 'خالص'} (الحد ${BACKUP_MAX_GAP_HOURS} ساعة).` } }];\nreturn [];"
+      },
+      "id": "5e688f7c-517a-48a5-a239-2be204ca0281",
+      "name": "فحص انقطاع النسخ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "30ff0e33-28bf-4511-ac1d-155fc790b2f7",
+      "name": "تسليم لـ P1-05 (انقطاع)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        780,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P4-08 | سلامة الموقع: النسخ الاحتياطية\nسكريبت `backup-n8n.sh` (cron على السيرفر) بيبعت لـ `/webhook/rive-backup` نتيجة كل تشغيل (OK/FAILED) موقّعة بنفس سر الباك إند.\n- FAILED = 🔴 BACKUP_FAILED فورًا. توقيع غلط = 🔴 REJECTED_SIGNATURE.\n- كل يوم 10 الصبح: لو مفيش نسخة ناجحة من 48 ساعة = 🔴. لو مفيش أي تسجيل لسه = 🟡.\n- الحالة في جدول `rive_backups`.\n\nمؤجّل: فشل النشر (محتاج ربط GitHub Actions) وسجل تغييرات الأدمن. قاعدة المتجر على Neon ولها نسخها هناك.\nلازم Published.",
+        "height": 380,
+        "width": 560
+      },
+      "id": "aa08e439-b196-46bb-9b36-ab4f272fd9f5",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (rive-backup)": {
+      "main": [
+        [
+          {
+            "node": "تجهيز الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز الطلب": {
+      "main": [
+        [
+          {
+            "node": "قراءة سجل النسخ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة سجل النسخ": {
+      "main": [
+        [
+          {
+            "node": "فحص التوقيع وتسجيل النتيجة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص التوقيع وتسجيل النتيجة": {
+      "main": [
+        [
+          {
+            "node": "تجهيز تنبيهات الطلب",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تجهيز الصف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز الصف": {
+      "main": [
+        [
+          {
+            "node": "حفظ آخر نتيجة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز تنبيهات الطلب": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (من الطلب)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "كل يوم 10 الصبح": {
+      "main": [
+        [
+          {
+            "node": "قراءة سجل النسخ (يومي)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة سجل النسخ (يومي)": {
+      "main": [
+        [
+          {
+            "node": "فحص انقطاع النسخ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص انقطاع النسخ": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (انقطاع)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp408"
+}

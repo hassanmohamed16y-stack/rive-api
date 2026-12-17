@@ -1,0 +1,27 @@
+# DISABLED (RIV-REV-020). This workflow can no longer wipe anything: the job never runs, it holds no production secret, and the
+# backup / DROP SCHEMA / migrate / seed steps were removed from the file.
+# See docs/WIPE_DATABASE_POLICY.md for what must exist before any wipe step may be added again (protected GitHub Environment with
+# human approval, branch/ref limit, a FULL restore of the same backup into a temporary database with data checks, and a separate
+# written approval from the owner). src/security/wipe-workflow-disabled.spec.ts fails if this file becomes destructive.
+name: Wipe database (disabled)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Disabled. See docs/WIPE_DATABASE_POLICY.md'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  refuse:
+    # Fail-closed: no input can enable a wipe. Re-enabling is a reviewed code change, not a typed word.
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse
+        run: |
+          echo "The wipe procedure is disabled. See docs/WIPE_DATABASE_POLICY.md" >&2
+          exit 1

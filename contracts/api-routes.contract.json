@@ -1,0 +1,5972 @@
+{
+ "DELETE /admin/bundles/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/bundles/admin-bundles.controller.ts"
+ },
+ "DELETE /admin/collections/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/collections/admin-collections.controller.ts"
+ },
+ "DELETE /admin/collections/:x/products/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/collections/admin-collections.controller.ts"
+ },
+ "DELETE /admin/coupons/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/coupons/admin-coupons.controller.ts"
+ },
+ "DELETE /admin/customers/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/admin-customers.controller.ts"
+ },
+ "DELETE /admin/expenses/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/expenses/expenses.controller.ts"
+ },
+ "DELETE /admin/internal-notes/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/internal-notes/internal-notes.controller.ts"
+ },
+ "DELETE /admin/orders/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "DELETE /admin/products/:x/images/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "DELETE /admin/products/:x/variants/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "DELETE /admin/push/subscriptions/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "DELETE /admin/reviews/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/reviews/admin-reviews.controller.ts"
+ },
+ "DELETE /admin/suppliers/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/suppliers/suppliers.controller.ts"
+ },
+ "DELETE /auth/sessions/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "DELETE /banners/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/banners/banners.controller.ts"
+ },
+ "DELETE /categories/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "moveTo",
+   "force"
+  ],
+  "file": "src/categories/categories.controller.ts"
+ },
+ "DELETE /products/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/products.controller.ts"
+ },
+ "DELETE /roles/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/roles.controller.ts"
+ },
+ "DELETE /shipping-zones/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/shipping-zones/shipping-zones.controller.ts"
+ },
+ "DELETE /system-lists/items/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/system-lists/system-lists.controller.ts"
+ },
+ "DELETE /wishlist/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/wishlist/wishlist.controller.ts"
+ },
+ "GET /admin/agent-events": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "status",
+   "page",
+   "limit"
+  ],
+  "file": "src/agent-events/agent-events.controller.ts"
+ },
+ "GET /admin/agent-events/stats": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-events/agent-events.controller.ts"
+ },
+ "GET /admin/audit-logs": {
+  "body": null,
+  "query": {
+   "dto": "GetAuditLogsDto",
+   "fields": {
+    "userId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "action": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "entityType": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "entityId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "endDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/audit-log/audit-log.controller.ts"
+ },
+ "GET /admin/automation/pending-approvals": {
+  "body": null,
+  "query": {
+   "dto": "GetPendingApprovalsQueryDto",
+   "fields": {
+    "status": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "pending",
+      "approved",
+      "rejected"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "GET /admin/automation/runs": {
+  "body": null,
+  "query": {
+   "dto": "GetRunsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "workflowId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "GET /admin/automation/workflows": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "GET /admin/bundles": {
+  "body": null,
+  "query": {
+   "dto": "PaginationDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/bundles/admin-bundles.controller.ts"
+ },
+ "GET /admin/bundles/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/bundles/admin-bundles.controller.ts"
+ },
+ "GET /admin/carts/abandoned": {
+  "body": null,
+  "query": {
+   "dto": "AbandonedCartsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "inactivityMinutes": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/cart-sessions/admin-cart-sessions.controller.ts"
+ },
+ "GET /admin/collections": {
+  "body": null,
+  "query": {
+   "dto": "ListCollectionsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/collections/admin-collections.controller.ts"
+ },
+ "GET /admin/collections/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/collections/admin-collections.controller.ts"
+ },
+ "GET /admin/coupons": {
+  "body": null,
+  "query": {
+   "dto": "PaginationDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/coupons/admin-coupons.controller.ts"
+ },
+ "GET /admin/coupons/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/coupons/admin-coupons.controller.ts"
+ },
+ "GET /admin/customers": {
+  "body": null,
+  "query": {
+   "dto": "GetCustomersQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "tier": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/customers/admin-customers.controller.ts"
+ },
+ "GET /admin/customers/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/admin-customers.controller.ts"
+ },
+ "GET /admin/customers/:x/activity": {
+  "body": null,
+  "query": {
+   "dto": "CustomerActivityQueryDto",
+   "fields": {
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "cursor": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/customers/admin-customers.controller.ts"
+ },
+ "GET /admin/customers/:x/orders": {
+  "body": null,
+  "query": {
+   "dto": "PaginationDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/customers/admin-customers.controller.ts"
+ },
+ "GET /admin/customers/email/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/admin-customers.controller.ts"
+ },
+ "GET /admin/customers/export": {
+  "body": null,
+  "query": {
+   "dto": "ExportCustomersQueryDto",
+   "fields": {
+    "format": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "from": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "endDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "to": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "tier": {
+     "optional": true,
+     "types": [],
+     "values": [
+      "NEW",
+      "REGULAR",
+      "VIP"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/export/export.controller.ts"
+ },
+ "GET /admin/dashboard/attention": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/breakdowns": {
+  "body": null,
+  "query": {
+   "dto": "DashboardKpisQueryDto",
+   "fields": {
+    "period": {
+     "optional": true,
+     "types": []
+    },
+    "from": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "to": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/cod-summary": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/kpis": {
+  "body": null,
+  "query": {
+   "dto": "DashboardKpisQueryDto",
+   "fields": {
+    "period": {
+     "optional": true,
+     "types": []
+    },
+    "from": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "to": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/low-stock": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "threshold"
+  ],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/order-status-stats": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/overview": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/payment-status-stats": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/recent-customers": {
+  "body": null,
+  "query": {
+   "dto": "DashboardLimitQueryDto",
+   "fields": {
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/recent-orders": {
+  "body": null,
+  "query": {
+   "dto": "DashboardLimitQueryDto",
+   "fields": {
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/sales-by-category": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "days"
+  ],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/sales-by-region": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "days"
+  ],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/sales-report": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "days"
+  ],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/top-products": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "limit"
+  ],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/dashboard/visits": {
+  "body": null,
+  "query": {
+   "dto": "DashboardKpisQueryDto",
+   "fields": {
+    "period": {
+     "optional": true,
+     "types": []
+    },
+    "from": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "to": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/dashboard/admin-dashboard.controller.ts"
+ },
+ "GET /admin/data-deletion-requests": {
+  "body": null,
+  "query": {
+   "dto": "ListDeletionRequestsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "status": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "APPROVED",
+      "REJECTED"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/customers/admin-data-deletion-requests.controller.ts"
+ },
+ "GET /admin/excel/export/customers": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/excel.controller.ts"
+ },
+ "GET /admin/excel/export/orders": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/excel.controller.ts"
+ },
+ "GET /admin/excel/export/products": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/excel.controller.ts"
+ },
+ "GET /admin/expenses": {
+  "body": null,
+  "query": {
+   "dto": "ListExpensesQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "category": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "supplierId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "endDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/expenses/expenses.controller.ts"
+ },
+ "GET /admin/expenses/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/expenses/expenses.controller.ts"
+ },
+ "GET /admin/expenses/monthly-total": {
+  "body": null,
+  "query": {
+   "dto": "MonthlyTotalQueryDto",
+   "fields": {
+    "year": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "month": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/expenses/expenses.controller.ts"
+ },
+ "GET /admin/expenses/total": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/expenses/expenses.controller.ts"
+ },
+ "GET /admin/internal-notes": {
+  "body": null,
+  "query": {
+   "dto": "ListInternalNotesQueryDto",
+   "fields": {
+    "entityType": {
+     "optional": false,
+     "types": [
+      "string"
+     ],
+     "values": [
+      "Order",
+      "User"
+     ]
+    },
+    "entityId": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/internal-notes/internal-notes.controller.ts"
+ },
+ "GET /admin/internal-notes/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/internal-notes/internal-notes.controller.ts"
+ },
+ "GET /admin/maintenance-mode": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/settings/admin-settings.controller.ts"
+ },
+ "GET /admin/message-templates": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/message-templates/message-templates.controller.ts"
+ },
+ "GET /admin/meta/conversations": {
+  "body": null,
+  "query": {
+   "dto": "AdminMetaConversationsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "platform": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "status": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/integrations/admin-meta.controller.ts"
+ },
+ "GET /admin/meta/conversations/:x/messages": {
+  "body": null,
+  "query": {
+   "dto": "PaginationDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/integrations/admin-meta.controller.ts"
+ },
+ "GET /admin/notification-outbox": {
+  "body": null,
+  "query": {
+   "dto": "ListOutboxQueryDto",
+   "fields": {
+    "status": {
+     "optional": true,
+     "types": [],
+     "values": [
+      "PENDING",
+      "SENDING",
+      "SENT",
+      "FAILED",
+      "UNKNOWN"
+     ]
+    },
+    "orderNumber": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/notifications/outbox/notification-outbox.controller.ts"
+ },
+ "GET /admin/notification-outbox/summary": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/notifications/outbox/notification-outbox.controller.ts"
+ },
+ "GET /admin/orders": {
+  "body": null,
+  "query": {
+   "dto": "AdminOrdersQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "status": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "CONFIRMED",
+      "PROCESSING",
+      "PAID",
+      "SHIPPED",
+      "DELIVERED",
+      "CANCELLED",
+      "REFUNDED",
+      "EXPIRED"
+     ]
+    },
+    "paymentStatus": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "PAID",
+      "FAILED",
+      "REFUNDED"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": []
+    },
+    "endDate": {
+     "optional": true,
+     "types": []
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "GET /admin/orders/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "GET /admin/orders/export": {
+  "body": null,
+  "query": {
+   "dto": "ExportOrdersQueryDto",
+   "fields": {
+    "format": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "status": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "CONFIRMED",
+      "PROCESSING",
+      "PAID",
+      "SHIPPED",
+      "DELIVERED",
+      "CANCELLED",
+      "REFUNDED",
+      "EXPIRED"
+     ]
+    },
+    "paymentStatus": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "PAID",
+      "FAILED",
+      "REFUNDED"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "from": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "endDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "to": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/export/export.controller.ts"
+ },
+ "GET /admin/orders/payments-summary": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "GET /admin/payments/export": {
+  "body": null,
+  "query": {
+   "dto": "ExportPaymentsQueryDto",
+   "fields": {
+    "format": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "paymentStatus": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "PAID",
+      "FAILED",
+      "REFUNDED"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "from": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "endDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "to": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/export/export.controller.ts"
+ },
+ "GET /admin/products": {
+  "body": null,
+  "query": {
+   "dto": "AdminProductsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "status": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "DRAFT",
+      "ACTIVE",
+      "PUBLISHED",
+      "ARCHIVED"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "GET /admin/products/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "GET /admin/products/:x/cost": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "GET /admin/products/:x/price-history": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "GET /admin/products/variants/lookup": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "q"
+  ],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "GET /admin/push/config": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "GET /admin/push/inbox": {
+  "body": null,
+  "query": {
+   "dto": "InboxQueryDto",
+   "fields": {
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "before": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "GET /admin/push/kinds": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "GET /admin/push/subscriptions": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "GET /admin/refunds": {
+  "body": null,
+  "query": {
+   "dto": "ListRefundsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "status": {
+     "optional": true,
+     "types": [
+      "array",
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "PROCESSING",
+      "CONFIRMED",
+      "FAILED",
+      "UNKNOWN"
+     ]
+    },
+    "needsReview": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "orderId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "sort": {
+     "optional": true,
+     "types": []
+    },
+    "order": {
+     "optional": true,
+     "types": [],
+     "values": [
+      "asc",
+      "desc"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/refunds/refunds.controller.ts"
+ },
+ "GET /admin/refunds/summary": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/refunds/refunds.controller.ts"
+ },
+ "GET /admin/reports/orders/:x/profit": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "GET /admin/reports/today": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "GET /admin/returns": {
+  "body": null,
+  "query": {
+   "dto": "ReturnsQueryDto",
+   "fields": {
+    "status": {
+     "optional": true,
+     "types": []
+    },
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/returns/returns.controller.ts"
+ },
+ "GET /admin/reviews": {
+  "body": null,
+  "query": {
+   "dto": "AdminReviewsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isApproved": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/reviews/admin-reviews.controller.ts"
+ },
+ "GET /admin/settings/alerts": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/settings/admin-settings.controller.ts"
+ },
+ "GET /admin/settings/enforce-2fa": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/settings/admin-settings.controller.ts"
+ },
+ "GET /admin/suppliers": {
+  "body": null,
+  "query": {
+   "dto": "ListSuppliersQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/suppliers/suppliers.controller.ts"
+ },
+ "GET /admin/suppliers/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/suppliers/suppliers.controller.ts"
+ },
+ "GET /admin/users": {
+  "body": null,
+  "query": {
+   "dto": "AdminUsersQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "role": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "ADMIN",
+      "CUSTOMER"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/auth/admin-users.controller.ts"
+ },
+ "GET /admin/users/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/admin-users.controller.ts"
+ },
+ "GET /admin/whatsapp/conversations": {
+  "body": null,
+  "query": {
+   "dto": "WhatsAppPaginationQueryDto",
+   "fields": {
+    "cursor": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/notifications/admin-whatsapp.controller.ts"
+ },
+ "GET /admin/whatsapp/conversations/:x/messages": {
+  "body": null,
+  "query": {
+   "dto": "WhatsAppPaginationQueryDto",
+   "fields": {
+    "cursor": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/notifications/admin-whatsapp.controller.ts"
+ },
+ "GET /agent/health": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "GET /agent/knowledge": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "GET /agent/orders": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "status",
+   "since",
+   "phone",
+   "limit",
+   "cursor"
+  ],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "GET /agent/orders/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "GET /agent/payments": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "since",
+   "limit",
+   "cursor"
+  ],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "GET /agent/products": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "limit",
+   "cursor"
+  ],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "GET /analytics/overview": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/analytics/analytics.controller.ts"
+ },
+ "GET /audit-logs": {
+  "body": null,
+  "query": {
+   "dto": "GetAuditLogsDto",
+   "fields": {
+    "userId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "action": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "entityType": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "entityId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "endDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/audit-log/audit-log.controller.ts"
+ },
+ "GET /auth/2fa/status": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "GET /auth/me": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "GET /auth/session/csrf": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "GET /auth/sessions": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "GET /automation/pending-approvals": {
+  "body": null,
+  "query": {
+   "dto": "GetPendingApprovalsQueryDto",
+   "fields": {
+    "status": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "pending",
+      "approved",
+      "rejected"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "GET /automation/runs": {
+  "body": null,
+  "query": {
+   "dto": "GetRunsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "workflowId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "GET /automation/workflows": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "GET /banners": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/banners/banners.controller.ts"
+ },
+ "GET /banners/admin": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/banners/banners.controller.ts"
+ },
+ "GET /bundles": {
+  "body": null,
+  "query": {
+   "dto": "PaginationDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/bundles/bundles.controller.ts"
+ },
+ "GET /bundles/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/bundles/bundles.controller.ts"
+ },
+ "GET /categories": {
+  "body": null,
+  "query": {
+   "dto": "ListCategoriesQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": []
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/categories/categories.controller.ts"
+ },
+ "GET /collections": {
+  "body": null,
+  "query": {
+   "dto": "ListCollectionsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/collections/collections.controller.ts"
+ },
+ "GET /collections/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/collections/collections.controller.ts"
+ },
+ "GET /customers/export": {
+  "body": null,
+  "query": {
+   "dto": "ExportCustomersQueryDto",
+   "fields": {
+    "format": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "from": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "endDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "to": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "tier": {
+     "optional": true,
+     "types": [],
+     "values": [
+      "NEW",
+      "REGULAR",
+      "VIP"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/export/export.controller.ts"
+ },
+ "GET /guest-sessions/entries": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/guest-sessions/guest-sessions.controller.ts"
+ },
+ "GET /health": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/health/health.controller.ts"
+ },
+ "GET /health/backup": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/health/health.controller.ts"
+ },
+ "GET /health/detailed": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/health/health.controller.ts"
+ },
+ "GET /health/live": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/health/health.controller.ts"
+ },
+ "GET /health/ready": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/health/health.controller.ts"
+ },
+ "GET /integrations/meta/webhook": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "hub.mode",
+   "hub.verify_token",
+   "hub.challenge"
+  ],
+  "file": "src/integrations/meta.controller.ts"
+ },
+ "GET /integrations/whatsapp/webhook": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "hub.mode",
+   "hub.verify_token",
+   "hub.challenge"
+  ],
+  "file": "src/notifications/whatsapp.controller.ts"
+ },
+ "GET /internal/agent-events/dispatch": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-events/agent-events.controller.ts"
+ },
+ "GET /me/data-export": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/me-deletion.controller.ts"
+ },
+ "GET /message-templates": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/message-templates/message-templates.controller.ts"
+ },
+ "GET /orders/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/orders.controller.ts"
+ },
+ "GET /orders/export": {
+  "body": null,
+  "query": {
+   "dto": "ExportOrdersQueryDto",
+   "fields": {
+    "format": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "status": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "CONFIRMED",
+      "PROCESSING",
+      "PAID",
+      "SHIPPED",
+      "DELIVERED",
+      "CANCELLED",
+      "REFUNDED",
+      "EXPIRED"
+     ]
+    },
+    "paymentStatus": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "PAID",
+      "FAILED",
+      "REFUNDED"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "from": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "endDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "to": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/export/export.controller.ts"
+ },
+ "GET /payments/export": {
+  "body": null,
+  "query": {
+   "dto": "ExportPaymentsQueryDto",
+   "fields": {
+    "format": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "paymentStatus": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "PAID",
+      "FAILED",
+      "REFUNDED"
+     ]
+    },
+    "startDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "from": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "endDate": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "to": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/export/export.controller.ts"
+ },
+ "GET /permissions": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/permissions.controller.ts"
+ },
+ "GET /products": {
+  "body": null,
+  "query": {
+   "dto": "ListProductsQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "category": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "collection": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "maxPrice": {
+     "optional": true,
+     "types": []
+    },
+    "minPrice": {
+     "optional": true,
+     "types": []
+    },
+    "hasDiscount": {
+     "optional": true,
+     "types": []
+    },
+    "inStockOnly": {
+     "optional": true,
+     "types": []
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": []
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "sortBy": {
+     "optional": true,
+     "types": []
+    },
+    "sortOrder": {
+     "optional": true,
+     "types": []
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/products/products.controller.ts"
+ },
+ "GET /products/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/products.controller.ts"
+ },
+ "GET /products/:x/reviews": {
+  "body": null,
+  "query": {
+   "dto": "PaginationDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/reviews/reviews.controller.ts"
+ },
+ "GET /products/redirect/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/products.controller.ts"
+ },
+ "GET /referrals/my-code": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/referrals/referrals.controller.ts"
+ },
+ "GET /roles": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/roles.controller.ts"
+ },
+ "GET /settings/site": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/settings/site-settings.controller.ts"
+ },
+ "GET /settings/site/public": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/settings/site-settings.controller.ts"
+ },
+ "GET /shipping-zones": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/shipping-zones/shipping-zones.controller.ts"
+ },
+ "GET /shipping-zones/admin": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/shipping-zones/shipping-zones.controller.ts"
+ },
+ "GET /static-pages": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/static-pages/static-pages.controller.ts"
+ },
+ "GET /static-pages/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/static-pages/static-pages.controller.ts"
+ },
+ "GET /system-lists/:x/items": {
+  "body": null,
+  "query": {
+   "dto": "ListItemsQueryDto",
+   "fields": {
+    "includeInactive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/system-lists/system-lists.controller.ts"
+ },
+ "GET /system-lists/types": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/system-lists/system-lists.controller.ts"
+ },
+ "GET /users": {
+  "body": null,
+  "query": {
+   "dto": "UsersQueryDto",
+   "fields": {
+    "page": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "limit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "search": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "roleId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "namedQuery": [],
+  "file": "src/auth/users.controller.ts"
+ },
+ "GET /wishlist": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/wishlist/wishlist.controller.ts"
+ },
+ "PATCH /admin/automation/workflows/:x/toggle": {
+  "body": {
+   "dto": "ToggleWorkflowDto",
+   "fields": {
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "PATCH /admin/automation/workflows/:x/trust-level": {
+  "body": {
+   "dto": "UpdateTrustLevelDto",
+   "fields": {
+    "trustLevel": {
+     "optional": false,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "suggestion_only",
+      "requires_approval",
+      "auto_execute"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "PATCH /admin/bundles/:x": {
+  "body": {
+   "dto": "UpdateBundleDto",
+   "fields": {
+    "name": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "productIds": {
+     "optional": true,
+     "types": [
+      "array",
+      "string"
+     ]
+    },
+    "bundlePrice": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/bundles/admin-bundles.controller.ts"
+ },
+ "PATCH /admin/collections/:x": {
+  "body": {
+   "dto": "UpdateCollectionDto",
+   "fields": {
+    "name": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "slug": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "description": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "imageUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/collections/admin-collections.controller.ts"
+ },
+ "PATCH /admin/coupons/:x": {
+  "body": {
+   "dto": "UpdateCouponDto",
+   "fields": {
+    "code": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "type": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PERCENTAGE",
+      "FIXED"
+     ]
+    },
+    "value": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "expiresAt": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "usageLimit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "usagePerCustomer": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "minOrderAmount": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/coupons/admin-coupons.controller.ts"
+ },
+ "PATCH /admin/customers/:x/block": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/admin-customers.controller.ts"
+ },
+ "PATCH /admin/customers/:x/unblock": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/admin-customers.controller.ts"
+ },
+ "PATCH /admin/data-deletion-requests/:x/approve": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/admin-data-deletion-requests.controller.ts"
+ },
+ "PATCH /admin/data-deletion-requests/:x/reject": {
+  "body": {
+   "dto": "RejectDeletionRequestDto",
+   "fields": {
+    "adminNotes": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/admin-data-deletion-requests.controller.ts"
+ },
+ "PATCH /admin/expenses/:x": {
+  "body": {
+   "dto": "UpdateExpenseDto",
+   "fields": {
+    "title": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "category": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "amount": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "date": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "supplierId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "notes": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/expenses/expenses.controller.ts"
+ },
+ "PATCH /admin/internal-notes/:x": {
+  "body": {
+   "dto": "UpdateInternalNoteDto",
+   "fields": {
+    "content": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/internal-notes/internal-notes.controller.ts"
+ },
+ "PATCH /admin/message-templates/:x": {
+  "body": {
+   "dto": "UpdateMessageTemplateDto",
+   "fields": {
+    "subject": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "bodyAr": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "bodyEn": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/message-templates/message-templates.controller.ts"
+ },
+ "PATCH /admin/orders/:x/cod-collected": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "PATCH /admin/orders/:x/confirm-transfer": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "PATCH /admin/orders/:x/shipping": {
+  "body": {
+   "dto": "UpdateOrderShippingDto",
+   "fields": {
+    "carrier": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "trackingNumber": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "trackingUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingAddress": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "PATCH /admin/orders/:x/status": {
+  "body": {
+   "dto": "UpdateOrderStatusDto",
+   "fields": {
+    "status": {
+     "optional": false,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PENDING",
+      "CONFIRMED",
+      "PROCESSING",
+      "PAID",
+      "SHIPPED",
+      "DELIVERED",
+      "CANCELLED",
+      "REFUNDED",
+      "EXPIRED"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "PATCH /admin/products/:x/images/:x": {
+  "body": {
+   "dto": "UpdateProductImageDto",
+   "fields": {
+    "altText": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isPrimary": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "PATCH /admin/products/:x/variants/:x": {
+  "body": {
+   "dto": "UpdateProductVariantDto",
+   "fields": {
+    "sku": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "colorHex": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "size": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "FREE_SIZE"
+     ]
+    },
+    "price": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "stock": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isAvailable": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "expectedUpdatedAt": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "PATCH /admin/products/reorder": {
+  "body": {
+   "dto": "ReorderProductsDto",
+   "fields": {
+    "productIds": {
+     "optional": false,
+     "types": [
+      "array",
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "PATCH /admin/push/subscriptions/:x": {
+  "body": {
+   "dto": "PushPreferencesDto",
+   "fields": {
+    "label": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "kinds": {
+     "optional": true,
+     "types": [
+      "array"
+     ]
+    },
+    "quietStart": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "quietEnd": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "PATCH /admin/returns/:x": {
+  "body": {
+   "dto": "UpdateReturnRequestDto",
+   "fields": {
+    "status": {
+     "optional": false,
+     "types": []
+    },
+    "note": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/returns/returns.controller.ts"
+ },
+ "PATCH /admin/reviews/:x/approve": {
+  "body": {
+   "dto": "ApproveReviewDto",
+   "fields": {
+    "isApproved": {
+     "optional": false,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/reviews/admin-reviews.controller.ts"
+ },
+ "PATCH /admin/suppliers/:x": {
+  "body": {
+   "dto": "UpdateSupplierDto",
+   "fields": {
+    "name": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "contactName": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "email": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "phone": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "address": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "notes": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/suppliers/suppliers.controller.ts"
+ },
+ "PATCH /automation/workflows/:x/toggle": {
+  "body": {
+   "dto": "ToggleWorkflowDto",
+   "fields": {
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "PATCH /automation/workflows/:x/trust-level": {
+  "body": {
+   "dto": "UpdateTrustLevelDto",
+   "fields": {
+    "trustLevel": {
+     "optional": false,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "suggestion_only",
+      "requires_approval",
+      "auto_execute"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "PATCH /banners/:x": {
+  "body": {
+   "dto": "UpdateBannerDto",
+   "fields": {
+    "titleAr": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "subtitleAr": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "imageUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "videoUrl": {
+     "optional": true,
+     "types": []
+    },
+    "mobileVideoUrl": {
+     "optional": true,
+     "types": []
+    },
+    "linkUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startsAt": {
+     "optional": true,
+     "types": []
+    },
+    "endsAt": {
+     "optional": true,
+     "types": []
+    },
+    "publishAt": {
+     "optional": true,
+     "types": []
+    },
+    "unpublishAt": {
+     "optional": true,
+     "types": []
+    },
+    "sortOrder": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/banners/banners.controller.ts"
+ },
+ "PATCH /categories/:x": {
+  "body": {
+   "dto": "UpdateCategoryDto",
+   "fields": {
+    "name": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "slug": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "description": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/categories/categories.controller.ts"
+ },
+ "PATCH /message-templates/:x": {
+  "body": {
+   "dto": "UpdateMessageTemplateDto",
+   "fields": {
+    "subject": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "bodyAr": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "bodyEn": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/message-templates/message-templates.controller.ts"
+ },
+ "PATCH /products/:x": {
+  "body": {
+   "dto": "UpdateProductDto",
+   "fields": {
+    "name": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "slug": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "description": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shortDescription": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "seoTitle": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "seoDescription": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "displayOrder": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "price": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "compareAtPrice": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "status": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "DRAFT",
+      "ACTIVE",
+      "PUBLISHED",
+      "ARCHIVED"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/products.controller.ts"
+ },
+ "PATCH /products/reorder": {
+  "body": {
+   "dto": "ReorderProductsDto",
+   "fields": {
+    "productIds": {
+     "optional": false,
+     "types": [
+      "array",
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/products.controller.ts"
+ },
+ "PATCH /roles/:x": {
+  "body": {
+   "dto": "UpdateRoleDto",
+   "fields": {
+    "name": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "label": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/roles.controller.ts"
+ },
+ "PATCH /settings/site": {
+  "body": {
+   "dto": "UpdateSiteSettingsDto",
+   "fields": {
+    "storeName": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "logoUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "brandStoryImageUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "phone": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "email": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "address": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "facebookUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "instagramUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "whatsappNumber": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "tiktokUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isMaintenanceMode": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "minimumOrderAmount": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "freeShippingThreshold": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "businessHours": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "codEnabled": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "codFee": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "codMaxAmount": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "cardPaymentEnabled": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "instapayEnabled": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "instapayAddress": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "vodafoneCashEnabled": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "vodafoneCashNumber": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "metaPixelId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/settings/site-settings.controller.ts"
+ },
+ "PATCH /shipping-zones/:x": {
+  "body": {
+   "dto": "UpdateShippingZoneDto",
+   "fields": {
+    "cityLabel": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "price": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "estimatedDays": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "sortOrder": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/shipping-zones/shipping-zones.controller.ts"
+ },
+ "PATCH /shipping-zones/:x/deactivate": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/shipping-zones/shipping-zones.controller.ts"
+ },
+ "PATCH /static-pages/:x": {
+  "body": {
+   "dto": "UpdateStaticPageDto",
+   "fields": {
+    "titleAr": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "titleEn": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "contentAr": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "contentEn": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "seoTitle": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "seoDescription": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isPublished": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/static-pages/static-pages.controller.ts"
+ },
+ "PATCH /system-lists/items/:x": {
+  "body": {
+   "dto": "UpdateListItemDto",
+   "fields": {
+    "key": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "labelAr": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "labelEn": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "sortOrder": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/system-lists/system-lists.controller.ts"
+ },
+ "PATCH /system-lists/items/:x/deactivate": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/system-lists/system-lists.controller.ts"
+ },
+ "PATCH /users/:x": {
+  "body": {
+   "dto": "UpdateUserDto",
+   "fields": {
+    "name": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "roleId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/users.controller.ts"
+ },
+ "PATCH /users/:x/disable": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/users.controller.ts"
+ },
+ "POST /admin/agent-events/:x/resend": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-events/agent-events.controller.ts"
+ },
+ "POST /admin/automation/pending-approvals/:x/approve": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "POST /admin/automation/pending-approvals/:x/reject": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "POST /admin/bundles": {
+  "body": {
+   "dto": "CreateBundleDto",
+   "fields": {
+    "name": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "productIds": {
+     "optional": false,
+     "types": [
+      "array",
+      "string"
+     ]
+    },
+    "bundlePrice": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/bundles/admin-bundles.controller.ts"
+ },
+ "POST /admin/collections": {
+  "body": {
+   "dto": "CreateCollectionDto",
+   "fields": {
+    "name": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "slug": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "description": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "imageUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/collections/admin-collections.controller.ts"
+ },
+ "POST /admin/collections/:x/products/:x": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/collections/admin-collections.controller.ts"
+ },
+ "POST /admin/coupons": {
+  "body": {
+   "dto": "CreateCouponDto",
+   "fields": {
+    "code": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "type": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "PERCENTAGE",
+      "FIXED"
+     ]
+    },
+    "value": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    },
+    "expiresAt": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "usageLimit": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "usagePerCustomer": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "minOrderAmount": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/coupons/admin-coupons.controller.ts"
+ },
+ "POST /admin/customers/:x/email": {
+  "body": {
+   "dto": "SendCustomerEmailDto",
+   "fields": {
+    "subject": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "message": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/admin-customers.controller.ts"
+ },
+ "POST /admin/excel/import/inventory": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/excel.controller.ts"
+ },
+ "POST /admin/excel/import/products": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/excel.controller.ts"
+ },
+ "POST /admin/expenses": {
+  "body": {
+   "dto": "CreateExpenseDto",
+   "fields": {
+    "title": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "category": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "amount": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    },
+    "date": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "supplierId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "notes": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/expenses/expenses.controller.ts"
+ },
+ "POST /admin/integrations/google-sheets/export/customers": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/admin-integrations.controller.ts"
+ },
+ "POST /admin/integrations/google-sheets/export/inventory": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/admin-integrations.controller.ts"
+ },
+ "POST /admin/integrations/google-sheets/export/orders": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/admin-integrations.controller.ts"
+ },
+ "POST /admin/integrations/google-sheets/export/products": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/admin-integrations.controller.ts"
+ },
+ "POST /admin/integrations/google-sheets/export/sales-report": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/admin-integrations.controller.ts"
+ },
+ "POST /admin/integrations/google-sheets/test": {
+  "body": {
+   "dto": "TestGoogleSheetsDto",
+   "fields": {
+    "rowData": {
+     "optional": true,
+     "types": [
+      "array",
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/admin-integrations.controller.ts"
+ },
+ "POST /admin/internal-notes": {
+  "body": {
+   "dto": "CreateInternalNoteDto",
+   "fields": {
+    "content": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "entityType": {
+     "optional": false,
+     "types": [
+      "string"
+     ],
+     "values": [
+      "Order",
+      "User"
+     ]
+    },
+    "entityId": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/internal-notes/internal-notes.controller.ts"
+ },
+ "POST /admin/meta/conversations/:x/messages": {
+  "body": {
+   "dto": "SendMetaMessageDto",
+   "fields": {
+    "text": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/admin-meta.controller.ts"
+ },
+ "POST /admin/notification-outbox/:x/mark-delivered": {
+  "body": {
+   "dto": "MarkDeliveredDto",
+   "fields": {
+    "note": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "providerMessageId": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/notifications/outbox/notification-outbox.controller.ts"
+ },
+ "POST /admin/notification-outbox/:x/requeue": {
+  "body": {
+   "dto": "RequeueOutboxDto",
+   "fields": {
+    "note": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "acceptPossibleDuplicate": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/notifications/outbox/notification-outbox.controller.ts"
+ },
+ "POST /admin/notifications/test-alert": {
+  "body": {
+   "dto": "TestAlertDto",
+   "fields": {
+    "email": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/notifications/admin-notifications.controller.ts"
+ },
+ "POST /admin/notifications/whatsapp/test": {
+  "body": {
+   "dto": "TestWhatsAppDto",
+   "fields": {
+    "recipientPhoneNumber": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "message": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/notifications/admin-notifications.controller.ts"
+ },
+ "POST /admin/orders/:x/refund": {
+  "body": {
+   "dto": "RefundOrderDto",
+   "fields": {
+    "amount": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "POST /admin/orders/:x/refunds/:x/resolve": {
+  "body": {
+   "dto": "ResolveRefundDto",
+   "fields": {
+    "outcome": {
+     "optional": false,
+     "types": [],
+     "values": [
+      "CONFIRMED",
+      "FAILED"
+     ]
+    },
+    "note": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "paymobReference": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "confirmVerified": {
+     "optional": false,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "POST /admin/orders/:x/settle-card-payment": {
+  "body": {
+   "dto": "SettleCardPaymentDto",
+   "fields": {
+    "paymobTransactionId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "POST /admin/orders/manual": {
+  "body": {
+   "dto": "CreateManualOrderDto",
+   "fields": {
+    "channel": {
+     "optional": false,
+     "types": []
+    },
+    "customerName": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingPhone": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "customerEmail": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingAddress": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingCity": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingFee": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "discount": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "paid": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "notes": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "items": {
+     "optional": false,
+     "types": [
+      "array"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/admin-orders.controller.ts"
+ },
+ "POST /admin/products/:x/images": {
+  "body": {
+   "dto": "CreateProductImageDto",
+   "fields": {
+    "url": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "altText": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isPrimary": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "POST /admin/products/:x/variants": {
+  "body": {
+   "dto": "CreateProductVariantDto",
+   "fields": {
+    "sku": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "colorHex": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "size": {
+     "optional": false,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "FREE_SIZE"
+     ]
+    },
+    "price": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    },
+    "stock": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isAvailable": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "POST /admin/push/inbox/:x/read": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "POST /admin/push/inbox/read": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "POST /admin/push/subscriptions": {
+  "body": {
+   "dto": "CreatePushSubscriptionDto",
+   "fields": {
+    "label": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "kinds": {
+     "optional": true,
+     "types": [
+      "array"
+     ]
+    },
+    "quietStart": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "quietEnd": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "endpoint": {
+     "optional": false,
+     "types": []
+    },
+    "keys": {
+     "optional": false,
+     "types": []
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "POST /admin/push/subscriptions/:x/test": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "POST /admin/returns": {
+  "body": {
+   "dto": "CreateReturnRequestDto",
+   "fields": {
+    "order": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "type": {
+     "optional": false,
+     "types": []
+    },
+    "reason": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "items": {
+     "optional": true,
+     "types": [
+      "array"
+     ]
+    },
+    "note": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/returns/returns.controller.ts"
+ },
+ "POST /admin/returns/:x/approve": {
+  "body": {
+   "dto": "DecideReturnDto",
+   "fields": {
+    "note": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/returns/returns.controller.ts"
+ },
+ "POST /admin/returns/:x/inspect": {
+  "body": {
+   "dto": "InspectReturnDto",
+   "fields": {
+    "result": {
+     "optional": false,
+     "types": []
+    },
+    "note": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/returns/returns.controller.ts"
+ },
+ "POST /admin/returns/:x/receive": {
+  "body": {
+   "dto": "ReceiveReturnDto",
+   "fields": {
+    "note": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/returns/returns.controller.ts"
+ },
+ "POST /admin/returns/:x/reject": {
+  "body": {
+   "dto": "DecideReturnDto",
+   "fields": {
+    "note": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/returns/returns.controller.ts"
+ },
+ "POST /admin/suppliers": {
+  "body": {
+   "dto": "CreateSupplierDto",
+   "fields": {
+    "name": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "contactName": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "email": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "phone": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "address": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "notes": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/suppliers/suppliers.controller.ts"
+ },
+ "POST /admin/users": {
+  "body": {
+   "dto": "CreateAdminDto",
+   "fields": {
+    "fullName": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "email": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "password": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "role": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "ADMIN",
+      "CUSTOMER"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/admin-users.controller.ts"
+ },
+ "POST /admin/whatsapp/conversations/:x/messages": {
+  "body": {
+   "dto": "SendWhatsAppReplyDto",
+   "fields": {
+    "text": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/notifications/admin-whatsapp.controller.ts"
+ },
+ "POST /agent/alerts": {
+  "body": {
+   "dto": "RaiseAlertDto",
+   "fields": {
+    "level": {
+     "optional": false,
+     "types": [],
+     "values": [
+      "RED",
+      "YELLOW",
+      "GREEN",
+      "SALE",
+      "DRAFT"
+     ]
+    },
+    "code": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "title": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "detail": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "dedupe_key": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/push/push.controller.ts"
+ },
+ "POST /agent/orders/:x/notes": {
+  "body": {
+   "dto": "AgentAddNoteDto",
+   "fields": {
+    "content": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "POST /agent/orders/:x/shipment": {
+  "body": {
+   "dto": "AgentSetShipmentDto",
+   "fields": {
+    "carrier": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "tracking_number": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "POST /agent/orders/:x/status": {
+  "body": {
+   "dto": "AgentUpdateStatusDto",
+   "fields": {
+    "to": {
+     "optional": false,
+     "types": [
+      "string"
+     ],
+     "values": []
+    },
+    "reason": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "POST /agent/returns": {
+  "body": {
+   "dto": "CreateReturnRequestDto",
+   "fields": {
+    "order": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "type": {
+     "optional": false,
+     "types": []
+    },
+    "reason": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "items": {
+     "optional": true,
+     "types": [
+      "array"
+     ]
+    },
+    "note": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/returns/returns.controller.ts"
+ },
+ "POST /agent/webhook-signature/verify": {
+  "body": {
+   "dto": "AgentVerifySignatureDto",
+   "fields": {
+    "timestamp": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    },
+    "signature": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "raw_body": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-api/agent-api.controller.ts"
+ },
+ "POST /auth/2fa/disable": {
+  "body": {
+   "dto": "TwoFactorDisableDto",
+   "fields": {
+    "password": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "code": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/2fa/enable": {
+  "body": {
+   "dto": "TwoFactorEnableDto",
+   "fields": {
+    "code": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "password": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/2fa/regenerate-recovery-codes": {
+  "body": {
+   "dto": "TwoFactorDisableDto",
+   "fields": {
+    "password": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "code": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/2fa/setup": {
+  "body": {
+   "dto": "TwoFactorSetupDto",
+   "fields": {
+    "password": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/2fa/verify": {
+  "body": {
+   "dto": "TwoFactorVerifyDto",
+   "fields": {
+    "twoFactorToken": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "code": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/change-password": {
+  "body": {
+   "dto": "ChangePasswordDto",
+   "fields": {
+    "currentPassword": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "newPassword": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/forgot-password": {
+  "body": {
+   "dto": "ForgotPasswordDto",
+   "fields": {
+    "email": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/login": {
+  "body": {
+   "dto": "LoginDto",
+   "fields": {
+    "email": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "identifier": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "password": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/logout": {
+  "body": {
+   "dto": "RefreshTokenDto",
+   "fields": {
+    "refreshToken": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/refresh": {
+  "body": {
+   "dto": "RefreshTokenDto",
+   "fields": {
+    "refreshToken": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/register": {
+  "body": {
+   "dto": "RegisterDto",
+   "fields": {
+    "fullName": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "email": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "password": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/reset-password": {
+  "body": {
+   "dto": "ResetPasswordDto",
+   "fields": {
+    "token": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "newPassword": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/session/logout": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/session/refresh": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/sessions/revoke-others": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/verify-email/confirm": {
+  "body": {
+   "dto": "ConfirmEmailVerificationDto",
+   "fields": {
+    "token": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /auth/verify-email/request": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/auth.controller.ts"
+ },
+ "POST /automation/pending-approvals/:x/approve": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "POST /automation/pending-approvals/:x/reject": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/automation/automation.controller.ts"
+ },
+ "POST /banners": {
+  "body": {
+   "dto": "CreateBannerDto",
+   "fields": {
+    "titleAr": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "subtitleAr": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "imageUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "videoUrl": {
+     "optional": true,
+     "types": []
+    },
+    "mobileVideoUrl": {
+     "optional": true,
+     "types": []
+    },
+    "linkUrl": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "startsAt": {
+     "optional": false,
+     "types": []
+    },
+    "endsAt": {
+     "optional": false,
+     "types": []
+    },
+    "publishAt": {
+     "optional": true,
+     "types": []
+    },
+    "unpublishAt": {
+     "optional": true,
+     "types": []
+    },
+    "sortOrder": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/banners/banners.controller.ts"
+ },
+ "POST /cart/sync": {
+  "body": {
+   "dto": "SyncCartDto",
+   "fields": {
+    "sessionId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "items": {
+     "optional": false,
+     "types": [
+      "array"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/cart-sessions/cart-sessions.controller.ts"
+ },
+ "POST /categories": {
+  "body": {
+   "dto": "CreateCategoryDto",
+   "fields": {
+    "name": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "slug": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "description": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/categories/categories.controller.ts"
+ },
+ "POST /coupons/validate": {
+  "body": {
+   "dto": "ValidateCouponDto",
+   "fields": {
+    "code": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "subtotal": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/coupons/coupons.controller.ts"
+ },
+ "POST /guest-sessions/clear": {
+  "body": {
+   "dto": "ClearGuestEntriesDto",
+   "fields": {
+    "orderNumber": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/guest-sessions/guest-sessions.controller.ts"
+ },
+ "POST /guest-sessions/entries": {
+  "body": {
+   "dto": "AppendGuestEntryDto",
+   "fields": {
+    "orderNumber": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "token": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/guest-sessions/guest-sessions.controller.ts"
+ },
+ "POST /integrations/meta/webhook": {
+  "body": {
+   "dto": "any",
+   "unknown": true
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/meta.controller.ts"
+ },
+ "POST /integrations/whatsapp/webhook": {
+  "body": {
+   "dto": "any",
+   "unknown": true
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/notifications/whatsapp.controller.ts"
+ },
+ "POST /internal/agent-events/dispatch": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/agent-events/agent-events.controller.ts"
+ },
+ "POST /internal/auth/cleanup-login-locks": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/internal-auth.controller.ts"
+ },
+ "POST /internal/auth/cleanup-refresh-tokens": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/internal-auth.controller.ts"
+ },
+ "POST /internal/cart-sessions/purge": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/cart-sessions/internal-cart-sessions.controller.ts"
+ },
+ "POST /internal/expire-reservations": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/internal-orders.controller.ts"
+ },
+ "POST /internal/guest-sessions/purge": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/guest-sessions/internal-guest-sessions.controller.ts"
+ },
+ "POST /internal/meta-capi-sweep": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/integrations/meta-capi.controller.ts"
+ },
+ "POST /internal/notifications/dispatch": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/notifications/outbox/notification-outbox.controller.ts"
+ },
+ "POST /internal/reconcile-paymob": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "days",
+   "audit",
+   "cursor"
+  ],
+  "file": "src/orders/internal-orders.controller.ts"
+ },
+ "POST /internal/telegram/daily-report": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/telegram/telegram.controller.ts"
+ },
+ "POST /me/deletion-request": {
+  "body": {
+   "dto": "CreateDeletionRequestDto",
+   "fields": {
+    "reason": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/customers/me-deletion.controller.ts"
+ },
+ "POST /orders": {
+  "body": {
+   "dto": "CreateOrderDto",
+   "fields": {
+    "customerName": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "customerEmail": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingAddress": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingCity": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingCountry": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingPhone": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "shippingZipCode": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "notes": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "marketingOptIn": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "adsConsent": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "utmSource": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "utmMedium": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "utmCampaign": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "utmContent": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "idempotencyKey": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "couponCode": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "paymentMethod": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "ONLINE",
+      "COD",
+      "INSTAPAY",
+      "VODAFONE_CASH"
+     ]
+    },
+    "items": {
+     "optional": false,
+     "types": [
+      "array"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/orders.controller.ts"
+ },
+ "POST /orders/:x/cancel": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/orders.controller.ts"
+ },
+ "POST /orders/:x/payment-proof": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/orders.controller.ts"
+ },
+ "POST /orders/track": {
+  "body": {
+   "dto": "TrackOrderDto",
+   "fields": {
+    "orderNumber": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "phone": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/orders/orders.controller.ts"
+ },
+ "POST /payments/create-checkout-session": {
+  "body": {
+   "dto": "CreateCheckoutSessionDto",
+   "fields": {
+    "orderId": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/payment/payment.controller.ts"
+ },
+ "POST /payments/paymob-webhook": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "hmac"
+  ],
+  "file": "src/payment/payment.controller.ts"
+ },
+ "POST /payments/reconcile": {
+  "body": null,
+  "query": null,
+  "namedQuery": [
+   "days",
+   "audit",
+   "cursor"
+  ],
+  "file": "src/payment/payment.controller.ts"
+ },
+ "POST /payments/refund": {
+  "body": {
+   "dto": "RefundPaymentDto",
+   "fields": {
+    "orderId": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "amount": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/payment/payment.controller.ts"
+ },
+ "POST /payments/stripe-webhook": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/payment/payment.controller.ts"
+ },
+ "POST /payments/webhook": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/payment/payment.controller.ts"
+ },
+ "POST /permissions": {
+  "body": {
+   "dto": "CreatePermissionDto",
+   "fields": {
+    "key": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "name": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "label": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/permissions.controller.ts"
+ },
+ "POST /products": {
+  "body": {
+   "dto": "CreateProductDto",
+   "fields": {
+    "name": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "slug": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "description": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "shortDescription": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "seoTitle": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "seoDescription": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "displayOrder": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "price": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    },
+    "compareAtPrice": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isFeatured": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "status": {
+     "optional": true,
+     "types": [
+      "enum"
+     ],
+     "values": [
+      "DRAFT",
+      "ACTIVE",
+      "PUBLISHED",
+      "ARCHIVED"
+     ]
+    },
+    "categorySlug": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "images": {
+     "optional": true,
+     "types": [
+      "array"
+     ]
+    },
+    "variants": {
+     "optional": true,
+     "types": [
+      "array"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/products.controller.ts"
+ },
+ "POST /products/:x/reviews": {
+  "body": {
+   "dto": "CreateReviewDto",
+   "fields": {
+    "rating": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    },
+    "comment": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "authorName": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/reviews/reviews.controller.ts"
+ },
+ "POST /referrals/validate": {
+  "body": {
+   "dto": "ValidateReferralDto",
+   "fields": {
+    "code": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/referrals/referrals.controller.ts"
+ },
+ "POST /roles": {
+  "body": {
+   "dto": "CreateRoleDto",
+   "fields": {
+    "name": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "label": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "permissionKeys": {
+     "optional": true,
+     "types": [
+      "array",
+      "string"
+     ]
+    },
+    "permissionIds": {
+     "optional": true,
+     "types": [
+      "array",
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/roles.controller.ts"
+ },
+ "POST /shipping-zones": {
+  "body": {
+   "dto": "CreateShippingZoneDto",
+   "fields": {
+    "cityLabel": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "price": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    },
+    "estimatedDays": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "isActive": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "sortOrder": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/shipping-zones/shipping-zones.controller.ts"
+ },
+ "POST /system-lists/:x/items": {
+  "body": {
+   "dto": "CreateListItemDto",
+   "fields": {
+    "key": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "labelAr": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "labelEn": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "sortOrder": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/system-lists/system-lists.controller.ts"
+ },
+ "POST /telegram/webhook": {
+  "body": {
+   "dto": "any",
+   "unknown": true
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/telegram/telegram.controller.ts"
+ },
+ "POST /upload/image": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/upload/upload.controller.ts"
+ },
+ "POST /upload/video": {
+  "body": null,
+  "query": null,
+  "namedQuery": [],
+  "file": "src/upload/upload.controller.ts"
+ },
+ "POST /users": {
+  "body": {
+   "dto": "CreateUserDto",
+   "fields": {
+    "name": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "email": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "username": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    },
+    "password": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    },
+    "roleId": {
+     "optional": true,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/users.controller.ts"
+ },
+ "POST /visits": {
+  "body": {
+   "dto": "RecordVisitDto",
+   "fields": {
+    "pageType": {
+     "optional": false,
+     "types": [],
+     "values": []
+    },
+    "referrer": {
+     "optional": false,
+     "types": [],
+     "values": []
+    },
+    "viewId": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/visits/visits.controller.ts"
+ },
+ "POST /wishlist": {
+  "body": {
+   "dto": "AddToWishlistDto",
+   "fields": {
+    "productId": {
+     "optional": false,
+     "types": [
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/wishlist/wishlist.controller.ts"
+ },
+ "PUT /admin/maintenance-mode": {
+  "body": {
+   "dto": "UpdateMaintenanceModeDto",
+   "fields": {
+    "maintenanceMode": {
+     "optional": false,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/settings/admin-settings.controller.ts"
+ },
+ "PUT /admin/products/:x/cost": {
+  "body": {
+   "dto": "SetProductCostDto",
+   "fields": {
+    "costPrice": {
+     "optional": false,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/products/admin-products.controller.ts"
+ },
+ "PUT /admin/settings/alerts": {
+  "body": {
+   "dto": "UpdateAlertSettingsDto",
+   "fields": {
+    "lowStockThreshold": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "alertEmails": {
+     "optional": true,
+     "types": [
+      "array",
+      "string"
+     ]
+    },
+    "newOrderAlertsEnabled": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "lowStockAlertsEnabled": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "failedPaymentAlertsEnabled": {
+     "optional": true,
+     "types": [
+      "boolean"
+     ]
+    },
+    "pendingReminderMinutes": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "dailySalesTarget": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    },
+    "lowProfitPercent": {
+     "optional": true,
+     "types": [
+      "number"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/settings/admin-settings.controller.ts"
+ },
+ "PUT /admin/settings/enforce-2fa": {
+  "body": {
+   "dto": "UpdateEnforce2FaDto",
+   "fields": {
+    "enforce2FAGlobally": {
+     "optional": false,
+     "types": [
+      "boolean"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/settings/admin-settings.controller.ts"
+ },
+ "PUT /roles/:x/permissions": {
+  "body": {
+   "dto": "SetRolePermissionsDto",
+   "fields": {
+    "permissions": {
+     "optional": true,
+     "types": [
+      "array",
+      "string"
+     ]
+    },
+    "permissionKeys": {
+     "optional": true,
+     "types": [
+      "array",
+      "string"
+     ]
+    },
+    "permissionIds": {
+     "optional": true,
+     "types": [
+      "array",
+      "string"
+     ]
+    }
+   }
+  },
+  "query": null,
+  "namedQuery": [],
+  "file": "src/auth/roles.controller.ts"
+ }
+}

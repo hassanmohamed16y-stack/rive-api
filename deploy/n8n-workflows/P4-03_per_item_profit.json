@@ -1,0 +1,106 @@
+{
+  "name": "P4-03 | ربح كل قطعة",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 11,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "a0dc8721-e11a-45ac-8794-f348f6ecb22e",
+      "name": "كل يوم 11 الصبح (القاهرة)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// P4-03: ربح كل قطعة. كل يوم بيفحص أسعار المنتجات ضد تكلفتها، وكل أحد بيطلّع تقرير ربح الأسبوع.\n// الأرقام اللي تقدري تغيّريها فوق: أقل هامش ربح مقبول (25% اقتراح مني، قوليلي لو عايزة رقم تاني).\n// التنبيهات اليومية مابتتكررش: كل مشكلة بتتنبّه مرة، وتتنبّه تاني بس لو السعر أو التكلفة اتغيّروا.\nconst SRC = 'P4-03';\nconst MIN_MARGIN = 0.25;\nconst alert = (code, ref, text) => ({ json: { alert_source: SRC, alert_code: code, alert_ref: String(ref), text } });\nconst rive = path => __gw('rive', 'GET', path);\n// RIV-REV-041/043: the agent feeds are paged (next_cursor). Read EVERY page; any failed page or an unfinished walk gives null so\n// the workflow raises its own \"could not read\" alert instead of reporting numbers computed from the first page only.\nconst riveAll = async (path) => {\n  const rows = [];\n  let cursor;\n  for (let page = 0; page < 60; page++) {\n    const r = await rive(path + (cursor ? (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(cursor) : ''));\n    if (r.statusCode !== 200 || !r.body || !Array.isArray(r.body.data)) return null;\n    rows.push(...r.body.data);\n    if (!r.body.has_more || !r.body.next_cursor) return rows;\n    cursor = r.body.next_cursor;\n  }\n  return null;\n};\nconst egp = p => (Math.round(Number(p) || 0) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });\nconst cairoDay = () => new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Africa/Cairo' });\nconst sd = $getWorkflowStaticData('global');\nconst label = (p, v) => `${p.name} - ${v.sku}${v.size ? ' (' + v.size + ')' : ''}`;\nconst loadProducts = async () => {\n  const all = await riveAll('/products');\n  if (all === null) return null;\n  return all.filter(p => p && (p.status === 'ACTIVE' || p.status === 'PUBLISHED'));\n};\nconst products = await loadProducts();\nif (products === null) return [alert('PROFIT_INCOMPLETE', 'products', '🟡 ماقدرتش أقرا المنتجات من الموقع. حساب الربح اتأجل.')];\nif (!products.length) return [];\nsd.seen = sd.seen || {};\nconst out = [];\nconst once = (key, a) => { if (!sd.seen[key]) { sd.seen[key] = 1; out.push(a); } };\nconst noCost = [];\nfor (const p of products) {\n  if (p.cost_piasters === null || p.cost_piasters === undefined) { noCost.push(p); continue; }\n  const price = Number(p.price_piasters), cost = Number(p.cost_piasters);\n  if (price <= cost) {\n    once(`below|${p.product_id}|${price}|${cost}`, alert('PRICE_BELOW_COST', p.slug, `🟡 \"${p.name}\" بيتباع بخسارة: السعر ${egp(price)} ج.م والتكلفة ${egp(cost)} ج.م.`));\n  } else if ((price - cost) / price < MIN_MARGIN) {\n    once(`low|${p.product_id}|${price}|${cost}`, alert('LOW_MARGIN_PRODUCT', p.slug, `🟡 \"${p.name}\" هامش ربحه ${Math.round((price - cost) / price * 100)}% بس (السعر ${egp(price)}، التكلفة ${egp(cost)}). أقل من ${Math.round(MIN_MARGIN * 100)}%.`));\n  }\n}\nif (noCost.length) {\n  const sig = noCost.map(p => p.product_id).sort().join(',');\n  once('nocost|' + sig, alert('PROFIT_INCOMPLETE', 'no-cost', `🟡 ${noCost.length} منتج من غير تكلفة شراء، فمش هقدر أحسب ربحهم: ${noCost.slice(0, 8).map(p => p.name).join('، ')}${noCost.length > 8 ? '، ...' : ''}. حطي التكلفة من الأدمن (تعديل المنتج).`));\n}\nif (cairoDay() === 'Sun') {\n  const weekKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });\n  if (sd.weekly !== weekKey) {\n    sd.weekly = weekKey;\n    const since = new Date(Date.now() - 7 * 86400000).toISOString();\n    const ordersAll = await riveAll('/orders?since=' + encodeURIComponent(since) + '&limit=200');\n    const r = { body: { data: ordersAll || [] } };\n    if (ordersAll === null) {\n      out.push(alert('PROFIT_INCOMPLETE', 'weekly', '🟡 ماقدرتش أقرا طلبات الأسبوع، فتقرير الربح الأسبوعي اتأجل.'));\n    } else {\n      const byId = new Map(products.map(p => [p.product_id, p]));\n      const agg = new Map();\n      let revenue = 0, cost = 0, unknownCostRevenue = 0;\n      for (const o of r.body.data) {\n        if (!o || ['CANCELLED', 'REFUNDED'].includes(String(o.backend_status || o.status))) continue;\n        if (new Date(o.created_at).getTime() < Date.now() - 7 * 86400000) continue;\n        for (const l of (o.lines || [])) {\n          const lineTotal = Number(l.line_total_piasters) || 0;\n          const p = byId.get(l.product_id);\n          const unitCost = p && p.cost_piasters !== null && p.cost_piasters !== undefined ? Number(p.cost_piasters) : null;\n          const a = agg.get(l.product_id) || { name: l.name || '-', qty: 0, revenue: 0, profit: 0, known: true };\n          a.qty += Number(l.qty) || 0; a.revenue += lineTotal;\n          if (unitCost === null) { a.known = false; unknownCostRevenue += lineTotal; }\n          else { a.profit += lineTotal - unitCost * (Number(l.qty) || 0); cost += unitCost * (Number(l.qty) || 0); }\n          revenue += lineTotal;\n          agg.set(l.product_id, a);\n        }\n      }\n      if (!agg.size) {\n        out.push(alert('PROFIT_WEEKLY', weekKey, '🟢 تقرير الربح الأسبوعي: مفيش مبيعات الأسبوع ده.'));\n      } else {\n        const rows = [...agg.values()].filter(a => a.known).sort((x, y) => y.profit - x.profit);\n        const partial = false;\n        const lines = rows.slice(0, 5).map(a => `• ${a.name}: ${a.qty} قطعة، ربح ${egp(a.profit)} ج.م`);\n        out.push(alert('PROFIT_WEEKLY', weekKey,\n          `🟢 ربح الأسبوع (قبل الشحن والخصومات والإعلانات): ${egp(revenue - unknownCostRevenue - cost)} ج.م من مبيعات ${egp(revenue - unknownCostRevenue)} ج.م.` +\n          (lines.length ? '\\nأعلى المنتجات ربحًا:\\n' + lines.join('\\n') : '') +\n          (unknownCostRevenue ? `\\n⚠️ مبيعات ${egp(unknownCostRevenue)} ج.م لمنتجات من غير تكلفة مش محسوبة.` : '') +\n          (partial ? '\\n⚠️ الأسبوع فيه 200 طلب أو أكتر، فالأرقام جزئية.' : '')));\n      }\n    }\n  }\n}\nreturn out;\n"
+      },
+      "id": "47b553bd-61a0-4003-8815-94236f61a700",
+      "name": "حساب الربح",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "a17d40f9-8e5d-4793-8349-e0d589e75117",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P4-03 | ربح كل قطعة\nكل يوم: بيقارن سعر كل منتج بتكلفته (من خانة التكلفة في الأدمن) وينبّه لو بيتباع بخسارة أو هامشه أقل من 25%. المنتجات من غير تكلفة بتتنبّه مرة.\nكل أحد: تقرير ربح الأسبوع (قبل الشحن والخصومات والإعلانات).\nقراءة بس، مابيغيّر حاجة.",
+        "height": 260,
+        "width": 520
+      },
+      "id": "1fe786d9-de6f-4351-b214-cd4c5714a6bb",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "كل يوم 11 الصبح (القاهرة)": {
+      "main": [
+        [
+          {
+            "node": "حساب الربح",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حساب الربح": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp403"
+}

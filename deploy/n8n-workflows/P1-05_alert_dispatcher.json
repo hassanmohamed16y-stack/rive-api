@@ -1,0 +1,813 @@
+{
+  "name": "P1-05 | موزّع التنبيهات",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "9c14ad8e-6cb2-4fe8-8a0a-37c82e93ae0f",
+      "name": "مدخل التنبيهات",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ],
+      "notes": "الـ workflows التانية بتناديه بالتنبيه: alert_source / alert_code / alert_ref (واختياري text).",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// يصنّف التنبيهات ويجمّع المتشابه (نفس المصدر + الكود + المرجع) في تنبيه واحد.\n// شكل التنبيه: alert_source / alert_code / alert_ref (+ اختياري text = تفاصيل بالعربي).\n// 🔴 فوري | 🟡 ملخص كل ساعتين | 🟢 التقرير اليومي | 🛍️ مبيعات: الباك اند بيبعتها بنفسه، فمش بنكررها هنا.\n// أي كود مش في القواعد بيتصنّف 🟡 عشان مايضيعش.\nconst ALERT_RULES = {\n  SALE: ['NEW_ORDER'],\n  RED: ['REJECTED_SIGNATURE', 'HOLD_AMOUNT_MISMATCH', 'HOLD_ORPHAN_PAYMENT', 'HOLD_ORDER_CANCELLED', 'WORKFLOW_FAILED',\n           'RECON_PAYMENT_NOT_APPLIED', 'RECON_PAID_WITHOUT_PAYMENT', 'RECON_DUPLICATE_PAYMENT', 'COST_CAP_EXCEEDED',\n           'RECON_SETTLEMENT_DIFF', 'SECURITY_UNKNOWN_ADMIN_LOGIN', 'SECURITY_TOKEN_EXPIRED', 'SECURITY_UNAUTHORIZED_COMMAND',\n           'ABSENCE_ESCALATION', 'SECURITY_SECRET_IN_WORKFLOW',\n           'ACCOUNT_RESTRICTION_SUSPECTED', 'AI_ALL_PROVIDERS_DOWN', 'BOT_TESTSET_FAILED', 'COMPLAINT_SLA_BREACHED', 'HOLD_NO_FAILOVER_ALLOWED', 'HOLD_RECEIPT_MISMATCH', 'HOLD_TRANSFER_AMOUNT_MISMATCH', 'LOW_RATING_ALERT', 'SECURITY_DUPLICATE_RECEIPT_IMAGE', 'SECURITY_DUPLICATE_TRANSFER_REFERENCE', 'SECURITY_PROMPT_INJECTION_ATTEMPT', 'SECURITY_RECEIPT_TAMPER_SUSPECTED', 'WHATSAPP_DOWN',\n           'BACKUP_FAILED', 'DEPLOY_FAILED', 'HIGH_ERROR_RATE', 'LOAD_TEST_FAILED', 'POSSIBLE_ATTACK', 'SITE_DOWN', 'SSL_EXPIRING_SOON', 'DOMAIN_EXPIRING_CRITICAL', 'ROAS_BELOW_THRESHOLD',\n           'COD_CONFIRM_TIMEOUT_CANCELLED', 'BOSTA_RECORD_FAILED', 'BOSTA_WEBHOOK_REJECTED', 'COD_CONFIRM_OVERDUE', 'BLACKLISTED_CUSTOMER_ORDER',\n           'REJECTED_ORDER_NOT_READY', 'HOLD_INVALID_TRANSITION', 'HOLD_OVERSOLD', 'SECURITY_ORDER_ACCESS_DENIED'],\n  DRAFT: ['BOT_DRAFT_REPLY', 'BOT_NEEDS_OWNER', 'SUPPLIER_DRAFT_ORDER', 'SUPPLIER_AVAILABILITY_ASK'],\n  YELLOW: ['BOT_NOT_CONFIGURED', 'BOSTA_NOT_CONFIGURED', 'BOSTA_WEBHOOK_UNPARSED', 'BOSTA_ORDER_MISMATCH', 'BOSTA_RETURNED', 'BOSTA_UNKNOWN_STATE', 'BOSTA_STATUS_FAILED', 'BOSTA_READ_FAILED', 'BOSTA_CITY_NOT_MATCHED', 'BOSTA_CREATE_FAILED', 'HOLD_UNEXPECTED_STATE', 'HOLD_ROW_NOT_FOUND', 'HOLD_SUSPICIOUS', 'REJECTED_PRICE_MISMATCH',\n           'REJECTED_NOT_CONFIGURED', 'REJECTED_BAD_PAYLOAD', 'PROFIT_INCOMPLETE', 'ALERT_BAD_PAYLOAD', 'RECON_STALE_AWAITING', 'COST_CAP_WARNING', 'WORKFLOW_MISSED_RUN',\n           'ADS_SPEND_MISSING', 'HOLD_GOVERNORATE_REVIEW', 'HOLD_ADDRESS_REVIEW', 'SECURITY_NEW_LOGIN_LOCATION',\n           'SECURITY_TOKEN_EXPIRING', 'SEND_BLOCKED_NOT_CONFIGURED', 'DOMAIN_EXPIRING_SOON', 'SITE_CHECK_UNAVAILABLE', 'BACKUP_NOT_REPORTED', 'COD_CALL_CUSTOMER', 'SECRET_ROTATION_DUE',\n           'HOLD_NO_CARRIER', 'LOW_CARRIER_SUCCESS', 'HOLD_UNKNOWN_STATUS', 'HOLD_ORDER_NOT_FOUND', 'DELIVERY_ATTEMPTS_EXCEEDED',\n           'OUT_OF_STOCK', 'LOW_STOCK', 'REJECTED_UNKNOWN_VARIANT', 'HOLD_SUPPLIER_UNAVAILABLE', 'SUPPLIER_ORDER_CANCELLED',\n           'HIGH_RETURN_RATE', 'HOLD_OWNER_APPROVAL', 'HOLD_RETURN_DAMAGED', 'HOLD_EXCHANGE_OUT_OF_STOCK',\n           'REJECTED_NO_APPROVED_RETURN', 'HOLD_PRICE_CHANGE_PAID',\n           'AI_FALLBACK_USED', 'AI_PROVIDER_CIRCUIT_OPEN', 'COD_AMOUNT_MISMATCH', 'COD_NOT_REMITTED', 'COD_PENDING_ABOVE_LIMIT', 'COD_UNKNOWN_ORDER', 'COMMENT_COMPLAINT', 'HOLD_CONTENT_REVIEW', 'HOLD_COUPON_MULTI_ACCOUNT', 'HOLD_DEPOSIT_AMOUNT_MISMATCH', 'HOLD_GOVERNORATE_UNKNOWN', 'HOLD_LOCATION_MISMATCH', 'HOLD_NO_REORDER_RULE', 'LOW_MARGIN_PRODUCT', 'PO_PENDING_APPROVAL',\n           'BACKUP_GAP_TOO_LONG', 'DATA_DELETE_REQUESTED', 'PRICE_BELOW_COST', 'SECRET_ROTATION_DUE', 'STOCK_RUNOUT_SOON', 'HOLD_DEPOSIT_PENDING'],\n  GREEN: ['BOSTA_SHIPMENT_CREATED', 'BOSTA_DELIVERED', 'REJECTED_INVALID_PHONE', 'REJECTED_BLACKLIST', 'REJECTED_AREA_NOT_SERVED', 'REJECTED_EMPTY_CART',\n          'REJECTED_UNKNOWN_PRODUCT', 'REJECTED_INVALID_QTY', 'REJECTED_INVALID_PAYMENT_METHOD', 'SEND_BLOCKED_SANDBOX', 'CUSTOMER_TAGGED_RISKY', 'REJECTED_ORDER_LOCKED',\n          'AI_PROVIDER_RECOVERED', 'CONTENT_PENDING_APPROVAL', 'DEPOSIT_TIMEOUT_CANCELLED', 'EXPENSE_NEEDS_REVIEW', 'HOLD_IMPLAUSIBLE_MEASUREMENTS', 'TIKTOK_COMMENT_SEEN', 'TRANSFER_EXPIRED', 'WHATSAPP_RECOVERED',\n          'SITE_RECOVERED', 'STALE_PRODUCT', 'PROFIT_WEEKLY', 'TOP_SELLERS_WEEKLY']\n};\n\nconst EMOJI = { RED: '🔴', YELLOW: '🟡', GREEN: '🟢', DRAFT: '💬' };\nconst str = v => typeof v === 'string' && v.length > 0;\nconst groups = new Map();\nfor (const i of $input.all()) {\n  const j = i.json || {};\n  let { alert_source, alert_code, alert_ref } = j;\n  if (!str(alert_source) || !str(alert_code)) {\n    alert_source = str(alert_source) ? alert_source : 'UNKNOWN';\n    alert_code = 'ALERT_BAD_PAYLOAD';\n    alert_ref = '-';\n  }\n  if (!str(alert_ref)) alert_ref = '-';\n  let level = Object.keys(ALERT_RULES).find(k => ALERT_RULES[k].includes(alert_code));\n  let unmapped = false;\n  if (!level) { level = 'YELLOW'; unmapped = true; }\n  const alert_key = [alert_source, alert_code, alert_ref].join('|').slice(0, 180);\n  if (groups.has(alert_key)) { groups.get(alert_key).batch_count += 1; continue; }\n  groups.set(alert_key, { alert_key, alert_source, alert_code, alert_ref, level, unmapped,\n    detail: str(j.text) ? j.text.slice(0, level === 'DRAFT' ? 1500 : 500) : '', batch_count: 1 });\n}\nconst out = [];\nfor (const g of groups.values()) {\n  if (g.level === 'SALE') { out.push({ json: { ...g, action: 'SKIP', reason: 'الباك اند بيبعت إشعار المبيعات' } }); continue; }\n  const message = EMOJI[g.level] + ' [' + g.alert_source + '] ' + g.alert_code + ' | ' + g.alert_ref\n    + (g.batch_count > 1 ? ' (×' + g.batch_count + ')' : '') + (g.detail ? '\\n' + g.detail : '');\n  out.push({ json: { ...g, message, action: (g.level === 'RED' || g.level === 'DRAFT') ? 'SEND_NOW' : 'QUEUE' } });\n}\nreturn out;\n"
+      },
+      "id": "6d04bcf0-a250-48d4-a8e4-84c2e2f79a59",
+      "name": "التصنيف والتجميع",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "4afb74ca-87db-43b4-8d94-e26341819759",
+              "leftValue": "={{ $json.action !== 'SKIP' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a710cf4b-6547-46a3-8b53-120e63de2c93",
+      "name": "يتبعت أو يتسجّل؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_alerts"
+        },
+        "returnAll": true
+      },
+      "id": "428da655-e315-4899-9aef-e05a9cb196b8",
+      "name": "بحث: التنبيه متسجّل؟",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        120
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// يقرر: نبعت دلوقتي ولا نسجّل بس. بنقرا صفوف rive_alerts كلها مرة واحدة ونطابق بالمفتاح،\n// عشان لو وصل أكتر من تنبيه (وبعضهم جديد) ماحدش يضيع.\nconst DEDUPE_MINUTES = 60; // نفس التنبيه 🔴 مايتبعتش تاني قبل الفترة دي\nconst groups = $('التصنيف والتجميع').all().map(i => i.json).filter(g => g.action !== 'SKIP');\nconst byKey = new Map($input.all().map(i => i.json).filter(r => r && r.alert_key).map(r => [r.alert_key, r]));\nconst now = new Date();\nconst configured = $env.TELEGRAM_CONFIGURED;\nreturn groups.map(cur => {\n  const row = byKey.get(cur.alert_key) || null;\n  const recent = row && row.last_at && (now - new Date(row.last_at)) < DEDUPE_MINUTES * 60000;\n  let send = false, status = 'PENDING', count = 1;\n  if (cur.level === 'RED' || cur.level === 'DRAFT') {\n    if (recent && row.status === 'SENT') { status = 'SENT'; count = (row.count || 1) + cur.batch_count; }\n    else if (configured) { send = true; status = 'SENT'; count = cur.batch_count; }\n    else { status = 'UNSENT'; count = cur.batch_count; }\n  } else {\n    if (row && row.status === 'PENDING') { count = (row.count || 1) + cur.batch_count; } else { count = cur.batch_count; }\n  }\n  const last_at = (send || !row || (cur.level !== 'RED' && cur.level !== 'DRAFT') ? now : new Date(row.last_at)).toISOString();\n  return { json: { alert_key: cur.alert_key, level: cur.level, source: cur.alert_source, code: cur.alert_code,\n    ref: cur.alert_ref, message: cur.message, count, status, last_at, send } };\n});\n"
+      },
+      "id": "3c240872-532b-4bd6-a559-210570bef679",
+      "name": "قرار الإرسال",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "97cc5874-818b-4185-a709-f6cbcc80b7cd",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e3bb4f14-7d55-4c8f-b154-0552637537e1",
+      "name": "نبعت دلوقتي؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $env.TELEGRAM_OWNER_CHAT_ID }}",
+        "text": "={{ String($json.message ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "fa78f048-e22d-49d0-aba4-000fc3d78b42",
+      "name": "تليجرام: تنبيه 🔴 فوري",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1560,
+        40
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "rivTelegram1",
+          "name": "Rive Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// بعد محاولة الإرسال: لو تليجرام ردّ ok نسجّلها SENT، غير كده UNSENT (عشان نعرف إنها ماوصلتش).\n// الردود جاية بنفس ترتيب التنبيهات اللي اتبعتت.\nconst sent = $('قرار الإرسال').all().map(i => i.json).filter(x => x.send);\nreturn $input.all().map((r, i) => {\n  const ok = r.json && r.json.ok === true;\n  return { json: { ...sent[i], status: ok ? 'SENT' : 'UNSENT', last_at: new Date().toISOString() } };\n});\n"
+      },
+      "id": "bb8056d6-6196-4b09-b150-9808311230b2",
+      "name": "تثبيت نتيجة الإرسال",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_alerts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "alert_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.alert_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "alert_key": "={{ $json.alert_key }}",
+            "level": "={{ $json.level }}",
+            "source": "={{ $json.source }}",
+            "code": "={{ $json.code }}",
+            "ref": "={{ $json.ref }}",
+            "message": "={{ $json.message }}",
+            "status": "={{ $json.status }}",
+            "last_at": "={{ $json.last_at }}",
+            "count": "={{ $json.count }}"
+          },
+          "matchingColumns": [
+            "alert_key"
+          ],
+          "schema": [
+            {
+              "id": "alert_key",
+              "displayName": "alert_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "level",
+              "displayName": "level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "code",
+              "displayName": "code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ref",
+              "displayName": "ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_at",
+              "displayName": "last_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "count",
+              "displayName": "count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "id": "18a96aca-6962-430c-ac53-fd34642fc5b0",
+      "name": "حفظ التنبيه",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2080,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "dea54982-a6c5-4690-965e-71ca726721e2",
+      "name": "تنبيه مبيعات (الباك اند بيبعته)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        780,
+        320
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2ed1e359-393b-43d8-8593-97a470e1a16d",
+      "name": "تشغيل يدوي (تجريبي)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// تنبيهات تجريبية: بتعدّي على التصنيف بس (من غير إرسال أو تسجيل).\nconst a = (alert_source, alert_code, alert_ref) => ({ json: { alert_source, alert_code, alert_ref } });\nreturn [a('P1-03','HOLD_AMOUNT_MISMATCH','TEST-1'), a('P1-03','HOLD_AMOUNT_MISMATCH','TEST-1'), a('P1-04','PROFIT_INCOMPLETE','TEST-2'),\n  a('P1-02','REJECTED_INVALID_PHONE','TEST-3'), a('P1-02','NEW_ORDER','TEST-4'), a('X','UNKNOWN_CODE','TEST-5'), a('P1-04','','TEST-6')];"
+      },
+      "id": "e3bf05d7-0ba0-4d58-b1df-0e44ef268a71",
+      "name": "تنبيهات تجريبية",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// يصنّف التنبيهات ويجمّع المتشابه (نفس المصدر + الكود + المرجع) في تنبيه واحد.\n// شكل التنبيه: alert_source / alert_code / alert_ref (+ اختياري text = تفاصيل بالعربي).\n// 🔴 فوري | 🟡 ملخص كل ساعتين | 🟢 التقرير اليومي | 🛍️ مبيعات: الباك اند بيبعتها بنفسه، فمش بنكررها هنا.\n// أي كود مش في القواعد بيتصنّف 🟡 عشان مايضيعش.\nconst ALERT_RULES = {\n  SALE: ['NEW_ORDER'],\n  RED: ['REJECTED_SIGNATURE', 'HOLD_AMOUNT_MISMATCH', 'HOLD_ORPHAN_PAYMENT', 'HOLD_ORDER_CANCELLED', 'WORKFLOW_FAILED',\n           'RECON_PAYMENT_NOT_APPLIED', 'RECON_PAID_WITHOUT_PAYMENT', 'RECON_DUPLICATE_PAYMENT', 'COST_CAP_EXCEEDED',\n           'RECON_SETTLEMENT_DIFF', 'SECURITY_UNKNOWN_ADMIN_LOGIN', 'SECURITY_TOKEN_EXPIRED', 'SECURITY_UNAUTHORIZED_COMMAND',\n           'ABSENCE_ESCALATION', 'SECURITY_SECRET_IN_WORKFLOW',\n           'ACCOUNT_RESTRICTION_SUSPECTED', 'AI_ALL_PROVIDERS_DOWN', 'BOT_TESTSET_FAILED', 'COMPLAINT_SLA_BREACHED', 'HOLD_NO_FAILOVER_ALLOWED', 'HOLD_RECEIPT_MISMATCH', 'HOLD_TRANSFER_AMOUNT_MISMATCH', 'LOW_RATING_ALERT', 'SECURITY_DUPLICATE_RECEIPT_IMAGE', 'SECURITY_DUPLICATE_TRANSFER_REFERENCE', 'SECURITY_PROMPT_INJECTION_ATTEMPT', 'SECURITY_RECEIPT_TAMPER_SUSPECTED', 'WHATSAPP_DOWN',\n           'BACKUP_FAILED', 'DEPLOY_FAILED', 'HIGH_ERROR_RATE', 'LOAD_TEST_FAILED', 'POSSIBLE_ATTACK', 'SITE_DOWN', 'SSL_EXPIRING_SOON', 'ROAS_BELOW_THRESHOLD',\n           'COD_CONFIRM_TIMEOUT_CANCELLED',\n           'REJECTED_ORDER_NOT_READY', 'HOLD_INVALID_TRANSITION', 'HOLD_OVERSOLD', 'SECURITY_ORDER_ACCESS_DENIED'],\n  YELLOW: ['HOLD_UNEXPECTED_STATE', 'HOLD_ROW_NOT_FOUND', 'HOLD_SUSPICIOUS', 'REJECTED_PRICE_MISMATCH',\n           'REJECTED_NOT_CONFIGURED', 'REJECTED_BAD_PAYLOAD', 'PROFIT_INCOMPLETE', 'ALERT_BAD_PAYLOAD', 'RECON_STALE_AWAITING', 'COST_CAP_WARNING', 'WORKFLOW_MISSED_RUN',\n           'ADS_SPEND_MISSING', 'HOLD_GOVERNORATE_REVIEW', 'HOLD_ADDRESS_REVIEW', 'SECURITY_NEW_LOGIN_LOCATION',\n           'SECURITY_TOKEN_EXPIRING', 'SEND_BLOCKED_NOT_CONFIGURED',\n           'HOLD_NO_CARRIER', 'LOW_CARRIER_SUCCESS', 'HOLD_UNKNOWN_STATUS', 'HOLD_ORDER_NOT_FOUND', 'DELIVERY_ATTEMPTS_EXCEEDED',\n           'OUT_OF_STOCK', 'LOW_STOCK', 'REJECTED_UNKNOWN_VARIANT', 'HOLD_SUPPLIER_UNAVAILABLE', 'SUPPLIER_ORDER_CANCELLED',\n           'HIGH_RETURN_RATE', 'HOLD_OWNER_APPROVAL', 'HOLD_RETURN_DAMAGED', 'HOLD_EXCHANGE_OUT_OF_STOCK',\n           'REJECTED_NO_APPROVED_RETURN', 'HOLD_PRICE_CHANGE_PAID',\n           'AI_FALLBACK_USED', 'AI_PROVIDER_CIRCUIT_OPEN', 'COD_AMOUNT_MISMATCH', 'COD_NOT_REMITTED', 'COD_PENDING_ABOVE_LIMIT', 'COD_UNKNOWN_ORDER', 'COMMENT_COMPLAINT', 'HOLD_CONTENT_REVIEW', 'HOLD_COUPON_MULTI_ACCOUNT', 'HOLD_DEPOSIT_AMOUNT_MISMATCH', 'HOLD_GOVERNORATE_UNKNOWN', 'HOLD_LOCATION_MISMATCH', 'HOLD_NO_REORDER_RULE', 'LOW_MARGIN_PRODUCT', 'PO_PENDING_APPROVAL',\n           'BACKUP_GAP_TOO_LONG', 'DATA_DELETE_REQUESTED', 'PRICE_BELOW_COST', 'SECRET_ROTATION_DUE', 'STOCK_RUNOUT_SOON', 'HOLD_DEPOSIT_PENDING'],\n  GREEN: ['REJECTED_INVALID_PHONE', 'REJECTED_BLACKLIST', 'REJECTED_AREA_NOT_SERVED', 'REJECTED_EMPTY_CART',\n          'REJECTED_UNKNOWN_PRODUCT', 'REJECTED_INVALID_QTY', 'REJECTED_INVALID_PAYMENT_METHOD', 'SEND_BLOCKED_SANDBOX', 'CUSTOMER_TAGGED_RISKY', 'REJECTED_ORDER_LOCKED',\n          'AI_PROVIDER_RECOVERED', 'CONTENT_PENDING_APPROVAL', 'DEPOSIT_TIMEOUT_CANCELLED', 'EXPENSE_NEEDS_REVIEW', 'HOLD_IMPLAUSIBLE_MEASUREMENTS', 'TIKTOK_COMMENT_SEEN', 'TRANSFER_EXPIRED', 'WHATSAPP_RECOVERED',\n          'SITE_RECOVERED', 'STALE_PRODUCT']\n};\n\nconst EMOJI = { RED: '🔴', YELLOW: '🟡', GREEN: '🟢' };\nconst str = v => typeof v === 'string' && v.length > 0;\nconst groups = new Map();\nfor (const i of $input.all()) {\n  const j = i.json || {};\n  let { alert_source, alert_code, alert_ref } = j;\n  if (!str(alert_source) || !str(alert_code)) {\n    alert_source = str(alert_source) ? alert_source : 'UNKNOWN';\n    alert_code = 'ALERT_BAD_PAYLOAD';\n    alert_ref = '-';\n  }\n  if (!str(alert_ref)) alert_ref = '-';\n  let level = Object.keys(ALERT_RULES).find(k => ALERT_RULES[k].includes(alert_code));\n  let unmapped = false;\n  if (!level) { level = 'YELLOW'; unmapped = true; }\n  const alert_key = [alert_source, alert_code, alert_ref].join('|').slice(0, 180);\n  if (groups.has(alert_key)) { groups.get(alert_key).batch_count += 1; continue; }\n  groups.set(alert_key, { alert_key, alert_source, alert_code, alert_ref, level, unmapped,\n    detail: str(j.text) ? j.text.slice(0, 500) : '', batch_count: 1 });\n}\nconst out = [];\nfor (const g of groups.values()) {\n  if (g.level === 'SALE') { out.push({ json: { ...g, action: 'SKIP', reason: 'الباك اند بيبعت إشعار المبيعات' } }); continue; }\n  const message = EMOJI[g.level] + ' [' + g.alert_source + '] ' + g.alert_code + ' | ' + g.alert_ref\n    + (g.batch_count > 1 ? ' (×' + g.batch_count + ')' : '') + (g.detail ? '\\n' + g.detail : '');\n  out.push({ json: { ...g, message, action: g.level === 'RED' ? 'SEND_NOW' : 'QUEUE' } });\n}\nreturn out;\n"
+      },
+      "id": "637299d1-279d-423d-bc1f-6210c633edf3",
+      "name": "التصنيف (تجربة)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "06e780db-1772-4a7f-9377-51c61b18c4be",
+      "name": "كل ساعتين",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_alerts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "level",
+              "condition": "eq",
+              "keyValue": "YELLOW"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "dba15c66-f4d8-43e1-8d0c-fb956f913d2c",
+      "name": "قراءة 🟡 المستنية",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        800
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// رسائل 🟡 الملخص: بنقسّمها لأجزاء أقل من حد تليجرام (4096 حرف) عشان الإرسال مايفشلش لما التنبيهات تكتر.\nconst rows = $input.all().map(i => i.json).filter(r => r && r.alert_key);\nif (!rows.length) return [];\nconst LIMIT = 3500;\nconst chunks = []; let cur = { lines: [], keys: [], len: 0 };\nfor (const r of rows) {\n  const line = (r.message.replace(/^🟡 /, '') + (r.count > 1 ? ' (×' + r.count + ')' : '')).slice(0, LIMIT - 100);\n  if (cur.len + line.length + 1 > LIMIT && cur.lines.length) { chunks.push(cur); cur = { lines: [], keys: [], len: 0 }; }\n  cur.lines.push(line); cur.keys.push(r.alert_key); cur.len += line.length + 1;\n}\nif (cur.lines.length) chunks.push(cur);\nreturn chunks.map((ch, n) => ({ json: { text: '🟡 ملخص (' + rows.length + ')' + (chunks.length > 1 ? ' ' + (n + 1) + '/' + chunks.length : '') + '\\n' + ch.lines.join('\\n'), keys: ch.keys } }));\n"
+      },
+      "id": "589154b1-7f6d-43ef-9fe6-9235df0503a9",
+      "name": "بناء الملخص 🟡",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "bde5f060-7d6c-46dd-9f40-0bf371b4bdc0",
+              "leftValue": "={{ $env.TELEGRAM_CONFIGURED }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "72717c16-0c66-4bec-bdae-faefcf2631a5",
+      "name": "في حاجة وتليجرام متظبط؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        780,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $env.TELEGRAM_OWNER_CHAT_ID }}",
+        "text": "={{ String($json.text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "aa582dd5-7654-47d9-8ee4-b697cc60b726",
+      "name": "تليجرام: ملخص 🟡",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        800
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "rivTelegram1",
+          "name": "Rive Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// تليجرام وصّل الملخص: نعلّم بس تنبيهات الأجزاء اللي تليجرام قبلها (ok) إنها اتبعت في ملخص. الردود بنفس ترتيب الأجزاء.\nconst chunks = $('بناء الملخص 🟡').all().map(i => i.json);\nreturn $input.all().flatMap((r, i) => (r.json && r.json.ok === true && chunks[i] ? chunks[i].keys.map(k => ({ json: { alert_key: k } })) : []));\n"
+      },
+      "id": "80334aab-8452-4305-9226-34121bff7f9c",
+      "name": "تعليم اللي اتبعت",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_alerts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "alert_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.alert_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "DIGESTED"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "id": "32169fca-8934-45e6-bbc0-74a5e12e76d2",
+      "name": "تحديث: اتبعت في ملخص",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P1-05 | موزّع التنبيهات\n\n**اللي بيحصل:** أي workflow تنادي عليه بتنبيه (alert_source / alert_code / alert_ref). بيتصنّف:\n- 🔴 فوري: بيتبعت على تليجرام (نفس البوت) ومايتكررش قبل 60 دقيقة.\n- 🟡 بيتسجّل وبيتبعت في ملخص كل ساعتين.\n- 🟢 بيتسجّل بس، والتقرير اليومي (P1-06) هيقراه.\n- 🛍️ مبيعات: الباك اند بيبعتها، فهنا بتتتخطى (مفيش رسالة مكررة).\n\nالتنبيه الناقص بيتحول لتنبيه ALERT_BAD_PAYLOAD (مابيضيعش). كود مش معروف = 🟡.\n\n**محتاج في السيرفر:** TELEGRAM_BOT_TOKEN وTELEGRAM_OWNER_CHAT_ID (نفس بتوع الباك اند، متوصلين للـ n8n من docker-compose). من غيرهم التنبيه 🔴 بيتسجّل UNSENT ومابيتبعتش.\n\n**الجدول:** rive_alerts (alert_key, level, source, code, ref, message, status, last_at, count). الحالات: SENT / PENDING / DIGESTED / UNSENT.",
+        "height": 420,
+        "width": 560
+      },
+      "id": "62b85d6d-22b1-452b-a983-5fda8c244f4f",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// يجهّز نفس التنبيه لإشعارات تطبيق الأدمن (الباك اند بيبعته للأجهزة المسجّلة).\n// 🔴/📝: لما يتبعت لتليجرام أو لو تليجرام مش متظبط. 🟡: مرة في الساعة لكل تنبيه.\n// 🟢 والمبيعات مش هنا (الباك اند بيبعت الطلبات بنفسه).\nconst hour = new Date().toISOString().slice(0, 13);\nreturn $input.all().map(i => i.json).filter(a =>\n  ((a.level === 'RED' || a.level === 'DRAFT') && (a.send || a.status === 'UNSENT')) || a.level === 'YELLOW'\n).map(a => {\n  const lines = String(a.message || '').split('\\n').map(l => l.trim()).filter(Boolean);\n  const first = (lines.shift() || String(a.code || 'ALERT')).replace(/^[🔴🟡🟢📝🛍️\\s]+/u, '');\n  return { json: {\n  level: a.level,\n  code: String(a.code || 'ALERT').slice(0, 80),\n  title: first.slice(0, 200) || String(a.code || 'ALERT'),\n  detail: lines.join('\\n').slice(0, 2000),\n  dedupe_key: `${a.alert_key}:${hour}`.slice(0, 120),\n} };\n});"
+      },
+      "id": "4a0d7b63-71a2-41ad-a108-7b735d84a771",
+      "name": "تجهيز إشعار تطبيق الأدمن",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.RIVE_API_URL }}/api/v1/agent/alerts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ level: $json.level, code: $json.code, title: $json.title, detail: $json.detail, dedupe_key: $json.dedupe_key }) }}",
+        "options": {
+          "timeout": 10000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "d6dd473e-13c2-439e-a254-1ebea25cc4f0",
+      "name": "تطبيق الأدمن: إشعار",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        -120
+      ],
+      "notes": "لو فشل مش بيوقف التنبيه: تليجرام والتسجيل بيكملوا عادي.",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivAgentTok1",
+          "name": "Rive agent token"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "مدخل التنبيهات": {
+      "main": [
+        [
+          {
+            "node": "التصنيف والتجميع",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التصنيف والتجميع": {
+      "main": [
+        [
+          {
+            "node": "يتبعت أو يتسجّل؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "يتبعت أو يتسجّل؟": {
+      "main": [
+        [
+          {
+            "node": "بحث: التنبيه متسجّل؟",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تنبيه مبيعات (الباك اند بيبعته)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بحث: التنبيه متسجّل؟": {
+      "main": [
+        [
+          {
+            "node": "قرار الإرسال",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قرار الإرسال": {
+      "main": [
+        [
+          {
+            "node": "نبعت دلوقتي؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تجهيز إشعار تطبيق الأدمن",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "نبعت دلوقتي؟": {
+      "main": [
+        [
+          {
+            "node": "تليجرام: تنبيه 🔴 فوري",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "حفظ التنبيه",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تليجرام: تنبيه 🔴 فوري": {
+      "main": [
+        [
+          {
+            "node": "تثبيت نتيجة الإرسال",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تثبيت نتيجة الإرسال": {
+      "main": [
+        [
+          {
+            "node": "حفظ التنبيه",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تشغيل يدوي (تجريبي)": {
+      "main": [
+        [
+          {
+            "node": "تنبيهات تجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تنبيهات تجريبية": {
+      "main": [
+        [
+          {
+            "node": "التصنيف (تجربة)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "كل ساعتين": {
+      "main": [
+        [
+          {
+            "node": "قراءة 🟡 المستنية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة 🟡 المستنية": {
+      "main": [
+        [
+          {
+            "node": "بناء الملخص 🟡",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بناء الملخص 🟡": {
+      "main": [
+        [
+          {
+            "node": "في حاجة وتليجرام متظبط؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "في حاجة وتليجرام متظبط؟": {
+      "main": [
+        [
+          {
+            "node": "تليجرام: ملخص 🟡",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تليجرام: ملخص 🟡": {
+      "main": [
+        [
+          {
+            "node": "تعليم اللي اتبعت",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تعليم اللي اتبعت": {
+      "main": [
+        [
+          {
+            "node": "تحديث: اتبعت في ملخص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز إشعار تطبيق الأدمن": {
+      "main": [
+        [
+          {
+            "node": "تطبيق الأدمن: إشعار",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp105"
+}

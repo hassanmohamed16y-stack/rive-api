@@ -1,0 +1,154 @@
+{
+  "name": "P1-07 | المطابقة الليلية",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 3,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "04c421c4-4fe9-4161-aeac-18a4efef5de9",
+      "name": "كل ليلة 3 الفجر (القاهرة)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "97e813ee-ccfa-44cd-8f8c-bd71db8e1580",
+      "name": "تشغيل يدوي",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// RIV-REV-042: the payments feed is capped per page (<= 500) and returns next_cursor. Follow it until the last page;\n// reading only the first page silently skipped everything after it.\nconst path = '/payments';\nconst since = new Date(Date.now() - 72 * 3600 * 1000).toISOString();\nconst MAX_PAGES = 40;\nconst data = []; let cursor, pages = 0, complete = false, failed = false;\ntry {\n  for (;;) {\n    const qs = { since, limit: 500 };\n    if (cursor) qs.cursor = cursor;\n    const res = await __gwOk(path, qs, 30000);\n    if (!res || !Array.isArray(res.data)) { failed = true; break; }\n    data.push(...res.data); pages += 1;\n    if (!res.has_more || !res.next_cursor) { complete = true; break; }\n    cursor = res.next_cursor;\n    if (pages >= MAX_PAGES) break;\n  }\n} catch (e) { failed = true; }\n// data: null makes the matcher raise WORKFLOW_FAILED; complete:false (page limit hit) makes it raise RECON_FEED_INCOMPLETE.\nreturn [{ json: { data: failed ? null : data, complete, pages } }];"
+      },
+      "id": "92fecc01-62df-469f-91e5-2510721989cd",
+      "name": "قراءة الدفعات من الباك اند (آخر 72 ساعة)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// مطابقة ليلية: بتقارن حالة الدفع بحالة الطلب (من قاعدة بيانات الباك اند، كروت أونلاين بس).\n// ملحوظة: ده فحص اتساق داخلي. مقارنة Paymob نفسه محتاجة مفاتيح Paymob وهتتضاف بعدين.\nconst STALE_AWAITING_HOURS = 24;  // طلب أونلاين مستني دفع أكتر من كده = متأخر 🟡\nconst now = new Date();\nconst res = $input.first().json || {};\nconst rows = Array.isArray(res.data) ? res.data : null;\nconst alert = (alert_code, alert_ref, text) => ({ json: { alert_source: 'P1-07', alert_code, alert_ref: String(alert_ref || '-'), text } });\nif (!rows) {\n  // القراءة فشلت: ماينفعش نسكت، لازم تنبيه.\n  return [alert('WORKFLOW_FAILED', 'P1-07', 'مطابقة الليلة ماقدرتش تقرا الدفعات من الباك اند')];\n}\nconst out = [];\nif (res.complete === false) out.push(alert('RECON_FEED_INCOMPLETE', 'P1-07', 'مطابقة الليلة قرأت جزء من الدفعات بس (الصفحات خلصت قبل النهاية) - النتيجة ناقصة'));\nconst ADVANCED = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'];\nconst byTxn = new Map();\nfor (const r of rows) {\n  const o = r.order || {};\n  const ref = o.order_number || o.order_id;\n  const bs = o.backend_status;\n  const paid = r.payment_status === 'PAID';\n  if (paid && r.provider_txn_id) {\n    if (!byTxn.has(r.provider_txn_id)) byTxn.set(r.provider_txn_id, []);\n    byTxn.get(r.provider_txn_id).push(ref);\n  }\n  if (paid && !r.provider_txn_id) { out.push(alert('RECON_PAID_WITHOUT_PAYMENT', ref, 'الطلب مدفوع من غير رقم عملية Paymob')); continue; }\n  if (paid && (bs === 'CANCELLED' || bs === 'EXPIRED')) { out.push(alert('HOLD_ORDER_CANCELLED', ref, 'دفعة ناجحة على طلب ' + bs)); continue; }\n  if (paid && bs === 'PENDING') { out.push(alert('RECON_PAYMENT_NOT_APPLIED', ref, 'الدفع نجح بس الطلب لسه PENDING')); continue; }\n  if (!paid && r.payment_status !== 'REFUNDED' && ADVANCED.includes(bs)) {\n    out.push(alert('HOLD_UNEXPECTED_STATE', ref, 'الطلب ' + bs + ' وحالة الدفع ' + r.payment_status)); continue;\n  }\n  if (r.payment_status === 'PENDING' && bs === 'PENDING' && r.updated_at) {\n    const hours = (now - new Date(r.updated_at)) / 3600000;\n    if (hours >= STALE_AWAITING_HOURS) out.push(alert('RECON_STALE_AWAITING', ref, 'مستني دفع من ' + Math.floor(hours) + ' ساعة'));\n  }\n}\nfor (const [txn, refs] of byTxn) {\n  if (refs.length > 1) out.push(alert('RECON_DUPLICATE_PAYMENT', refs.join(','), 'نفس رقم العملية على أكتر من طلب'));\n}\nreturn out;\n"
+      },
+      "id": "96acedaf-b121-4ae0-81c4-3a74594f419d",
+      "name": "مطابقة الدفع بالطلب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        250
+      ],
+      "notes": "كل ملاحظة بتطلع تنبيه لوحدها. لو مفيش ملاحظات مفيش حاجة بتتبعت.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "f18b7830-7aee-44fe-b338-2edc9ce39ddc",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P1-07 | المطابقة الليلية\n\nكل ليلة 3 الفجر بيقرا دفعات الكروت من الباك اند (آخر 72 ساعة) وبيدوّر على اللي مش متسق، وكل ملاحظة بتتحوّل لتنبيه عن طريق P1-05:\n- 🔴 مدفوع من غير رقم عملية Paymob\n- 🔴 الدفع نجح والطلب لسه PENDING (webhook ضاع)\n- 🔴 دفعة على طلب ملغي/منتهي\n- 🔴 نفس رقم العملية على أكتر من طلب\n- 🟡 طلب في حالة متقدمة وحالة الدفع مش PAID\n- 🟡 طلب مستني دفع أكتر من 24 ساعة\n- 🔴 فشل قراءة الدفعات نفسها (مابيسكتش)\n\n**حدود معروفة:** ده فحص اتساق جوه الباك اند، مش مقارنة مع Paymob نفسه (محتاجة مفاتيح Paymob، هتتضاف مع P1-10). مقارنة الشحن في المرحلة 2.\n\n**لو مفيش ملاحظات مفيش رسالة.** التنبيه 🔴 المتكرر بيتبعت كل ليلة لحد ما المشكلة تتحل.",
+        "height": 420,
+        "width": 560
+      },
+      "id": "d6fb369b-35f8-4fbe-9a15-ffb2df506529",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "كل ليلة 3 الفجر (القاهرة)": {
+      "main": [
+        [
+          {
+            "node": "قراءة الدفعات من الباك اند (آخر 72 ساعة)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تشغيل يدوي": {
+      "main": [
+        [
+          {
+            "node": "قراءة الدفعات من الباك اند (آخر 72 ساعة)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة الدفعات من الباك اند (آخر 72 ساعة)": {
+      "main": [
+        [
+          {
+            "node": "مطابقة الدفع بالطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "مطابقة الدفع بالطلب": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp107"
+}

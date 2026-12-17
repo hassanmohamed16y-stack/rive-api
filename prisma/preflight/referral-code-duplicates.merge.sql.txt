@@ -1,0 +1,14 @@
+-- NOT EXECUTED BY ANYTHING. Owner-approved manual merge for RIV-REV-052, only when the read-only report lists duplicates.
+-- Keeps the OLDEST code of each customer, moves the rewards of the others to it, adds up usesCount, then removes the extra rows.
+-- A removed code stops validating (customers who shared it must be told). Take a backup first; run inside one transaction.
+BEGIN;
+WITH ranked AS (
+  SELECT id, "customerId", "usesCount",
+         first_value(id) OVER (PARTITION BY "customerId" ORDER BY "createdAt", id) AS keep_id,
+         row_number()   OVER (PARTITION BY "customerId" ORDER BY "createdAt", id) AS rn
+  FROM "ReferralCode" WHERE "customerId" IS NOT NULL
+), extra AS (SELECT id, keep_id, "usesCount" FROM ranked WHERE rn > 1)
+UPDATE "ReferralReward" r SET "referralCodeId" = e.keep_id FROM extra e WHERE r."referralCodeId" = e.id;
+-- (then, per kept code: UPDATE "ReferralCode" SET "usesCount" = <sum> ...; DELETE FROM "ReferralCode" WHERE id IN (extra ids);)
+-- Left as a template on purpose: review the report and write the final statements for the actual rows.
+ROLLBACK;

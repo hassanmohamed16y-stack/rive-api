@@ -1,0 +1,165 @@
+{
+  "contract": "Admin-facing semantics (reconciliation, refunds, notification outbox). Field names AND their meaning; rive-admin keeps a byte-identical copy.",
+  "reconciliation": {
+    "routes": [
+      "POST /payments/reconcile",
+      "POST /internal/reconcile-paymob"
+    ],
+    "query": [
+      "days",
+      "audit",
+      "cursor"
+    ],
+    "responseFields": [
+      "checkedCount",
+      "repairedCount",
+      "manualReviewCount",
+      "mismatchesCount",
+      "unlinkedIntentions",
+      "failedChecks",
+      "invalidRecords",
+      "providerRejected",
+      "deferredChecks",
+      "mismatches",
+      "scan",
+      "refundRecovery",
+      "unconfirmedRefunds",
+      "phases",
+      "complete"
+    ],
+    "scanFields": [
+      "pages",
+      "scanned",
+      "hasMore",
+      "nextCursor",
+      "resumed",
+      "stoppedReason"
+    ],
+    "stoppedReasons": [
+      "page_limit",
+      "time_budget",
+      "rate_limited"
+    ],
+    "refundRecoveryFields": [
+      "released",
+      "markedUnknown",
+      "failed",
+      "hasMore"
+    ],
+    "phases": {
+      "paymob": [
+        "ok",
+        "failed",
+        "not_configured"
+      ],
+      "refundRecovery": [
+        "ok",
+        "failed"
+      ]
+    },
+    "completeIsFalseWhen": [
+      "scan.hasMore",
+      "deferredChecks>0",
+      "invalidRecords>0",
+      "refundRecovery.hasMore",
+      "refundRecovery.failed>0",
+      "phases.paymob!=ok",
+      "phases.refundRecovery!=ok"
+    ],
+    "nextCursorIsNullUnless": "scan.hasMore",
+    "errors": {
+      "400": [
+        "RECONCILE_CURSOR_INVALID"
+      ],
+      "409": [
+        "RECONCILE_ALREADY_RUNNING"
+      ],
+      "502": [
+        "PAYMOB_AUTH_FAILED"
+      ],
+      "503": [
+        "RECONCILE_LOCK_UNAVAILABLE"
+      ]
+    },
+    "partialErrorFields": [
+      "phases",
+      "complete",
+      "refundRecovery",
+      "unconfirmedRefunds"
+    ]
+  },
+  "refunds": {
+    "statuses": [
+      "PENDING",
+      "PROCESSING",
+      "CONFIRMED",
+      "FAILED",
+      "UNKNOWN"
+    ],
+    "resolveOutcomes": [
+      "CONFIRMED",
+      "FAILED"
+    ],
+    "partialRefundCode": "REFUND_PARTIAL_NOT_SUPPORTED"
+  },
+  "notificationOutbox": {
+    "routes": [
+      "GET /admin/notification-outbox",
+      "GET /admin/notification-outbox/summary",
+      "POST /admin/notification-outbox/:x/requeue",
+      "POST /admin/notification-outbox/:x/mark-delivered"
+    ],
+    "statuses": [
+      "PENDING",
+      "SENDING",
+      "SENT",
+      "FAILED",
+      "UNKNOWN"
+    ],
+    "listQuery": [
+      "status",
+      "orderNumber",
+      "page",
+      "limit"
+    ],
+    "rowFields": [
+      "id",
+      "orderId",
+      "type",
+      "channel",
+      "status",
+      "attempts",
+      "nextAttemptAt",
+      "providerMessageId",
+      "sentAs",
+      "lastError",
+      "createdAt",
+      "updatedAt",
+      "sentAt",
+      "resolvedNote",
+      "order"
+    ],
+    "summaryFields": [
+      "counts",
+      "needsAttention"
+    ],
+    "requeueableFrom": [
+      "FAILED",
+      "UNKNOWN"
+    ],
+    "requeueUnknownRequires": "acceptPossibleDuplicate",
+    "markDeliveredFrom": [
+      "UNKNOWN"
+    ],
+    "markDeliveredRequires": [
+      "note",
+      "providerMessageId"
+    ],
+    "errors": [
+      "OUTBOX_DUPLICATE_RISK",
+      "OUTBOX_NOT_REQUEUEABLE",
+      "OUTBOX_NOT_RESOLVABLE",
+      "OUTBOX_EVIDENCE_REQUIRED"
+    ]
+  }
+}

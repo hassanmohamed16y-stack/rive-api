@@ -1,0 +1,21 @@
+# Never reformat: hashed / generated / third-party / build output.
+node_modules/
+dist/
+coverage/
+.next/
+package-lock.json
+openapi.json
+contracts/
+prisma/migrations/
+prisma/migrations.sha256
+# Formatting is applied to code only (ts, js, cjs, mjs); docs, JSON, YAML and SQL are left as written.
+*.md
+*.json
+*.yml
+*.yaml
+*.sql
+*.prisma
+*.sh
+*.html
+*.css
+src/generated/

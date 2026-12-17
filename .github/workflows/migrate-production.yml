@@ -1,0 +1,57 @@
+# Applies pending Prisma migrations to the current (Vercel) production database.
+# Runs only when started by hand from the Actions tab, and only with the
+# PRODUCTION_DATABASE_URL secret (the direct Prisma Postgres URL) set in
+# Settings → Secrets and variables → Actions. The URL never appears in logs.
+name: Migrate production database
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'اكتب migrate للتأكيد'
+        required: true
+
+# Least privilege: nothing here writes to the repository (SUPPLY-01).
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: ${{ github.event.inputs.confirm == 'migrate' }}
+    runs-on: ubuntu-latest
+    # Protected GitHub Environment (P2b-S3-004): add required reviewers under Settings -> Environments -> production.
+    environment: production
+    steps:
+      - name: Check the secret is set
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "PRODUCTION_DATABASE_URL secret is missing" >&2
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        # No secret in the environment here and no install scripts: a dependency cannot read the production URL.
+        run: npm ci --ignore-scripts
+
+      - name: Show migration status
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          DIRECT_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: npx prisma migrate status || true
+
+      - name: Apply pending migrations
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          DIRECT_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: npx prisma migrate deploy

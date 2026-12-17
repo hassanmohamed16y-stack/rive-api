@@ -1,0 +1,303 @@
+# RIVÉ — everything on one server: store, admin, backend, Postgres, n8n.
+#
+# Layout on the server (setup.sh creates it):
+#   /opt/rive/rive-backend   (this repo; compose lives in ./deploy)
+#   /opt/rive/rive-admin
+#   /opt/rive/rive-store
+#
+# Values come from deploy/.env (created by setup.sh, never committed).
+
+name: rive
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+# Three networks (T2). `data` is internal: no route to the internet, only postgres, backend, n8n and backup are on it. `web` is
+# what Caddy, backend, admin, store, cron and backup share. `automation` joins n8n to Caddy (webhooks) and the backend (agent API)
+# ONLY: n8n cannot reach admin or store, and nothing on the internet reaches n8n except through Caddy.
+networks:
+  web: {}
+  automation: {}
+  data:
+    internal: true
+
+services:
+  postgres:
+    # Limits are a starting point for a 4 GB / 2 vCPU server (docs/DEPLOY_STAGING.md); raise them if the host is bigger.
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    networks: [data]
+    <<: [*restart, *logging]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rive
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup.sh first}
+      POSTGRES_DB: rive
+      # Used only by postgres-init/01-n8n.sh on the first start of an empty volume (creates the limited n8n role).
+      N8N_DB_PASSWORD: "${N8N_DB_PASSWORD:?run setup.sh first (see deploy/README.md: n8n database role)}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rive -d rive"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    # Limits are a starting point for a 4 GB / 2 vCPU server (docs/DEPLOY_STAGING.md); raise them if the host is bigger.
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    networks: [web, automation, data]
+    <<: [*restart, *logging]
+    # Hardened. The Dockerfile sets USER node; the root filesystem is read-only (only /tmp and HOME are writable, which is all the
+    # app and `prisma migrate deploy` write: verified as an unprivileged user on a read-only copy of the tree).
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/node:mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Set in deploy/.env (1 = Caddy only, 2 = Cloudflare + Caddy); docs/DEPLOY_STAGING.md section 5.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      DATABASE_URL: postgresql://rive:${POSTGRES_PASSWORD}@postgres:5432/rive?schema=public
+      DIRECT_DATABASE_URL: postgresql://rive:${POSTGRES_PASSWORD}@postgres:5432/rive?schema=public
+      FRONTEND_URL: https://${DOMAIN},https://www.${DOMAIN}
+      ADMIN_FRONTEND_URL: https://admin.${DOMAIN}
+      PUBLIC_API_URL: https://api.${DOMAIN}
+      AGENT_BASE_URL: https://n8n.${DOMAIN}
+      # The cron container calls http://backend:3000, so without this Telegram's webhook would be registered to that internal host.
+      TELEGRAM_WEBHOOK_BASE_URL: https://api.${DOMAIN}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  admin:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    # Limits are a starting point for a 4 GB / 2 vCPU server (docs/DEPLOY_STAGING.md); raise them if the host is bigger.
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 256
+    networks: [web]
+    <<: [*restart, *logging]
+    # Hardened: unprivileged nginx (see admin.Dockerfile), no capabilities.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    build:
+      context: ../../rive-admin
+      dockerfile: ../rive-backend/deploy/dockerfiles/admin.Dockerfile
+      args:
+        VITE_API_URL: https://api.${DOMAIN}
+
+  store:
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 40s
+    # Limits are a starting point for a 4 GB / 2 vCPU server (docs/DEPLOY_STAGING.md); raise them if the host is bigger.
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    networks: [web]
+    <<: [*restart, *logging]
+    # Hardened. USER node is set in the Dockerfile. The root filesystem stays writable on purpose: Next writes its page and fetch
+    # caches under .next (ISR), so read_only: true breaks cache refresh (measured with an unprivileged user on a read-only tree).
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    build:
+      context: ../../rive-store
+      dockerfile: ../rive-backend/deploy/dockerfiles/store.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}
+        NEXT_PUBLIC_SEND_UTM: ${NEXT_PUBLIC_SEND_UTM:-true}
+        # 1 on a first install (no API running yet to prerender from); see dockerfiles/store.Dockerfile.
+        USE_STUB_API: ${STORE_BUILD_USE_STUB_API:-0}
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.${DOMAIN}
+      # Signs the guest session cookie (store lib/guest-session.ts). Empty = unsigned ids. Set a 32+ char random value (docs/OWNER_CHECKLIST.md).
+      GUEST_SESSION_SECRET: ${GUEST_SESSION_SECRET:-}
+      # Same meaning as TRUST_PROXY_HOPS, for the store gateway (1 = Caddy only, 2 = Cloudflare + Caddy).
+      GUEST_TRUST_PROXY_HOPS: ${GUEST_TRUST_PROXY_HOPS:-1}
+      # D3: anonymous visit counter (consented visitors only). false until the privacy text has been reviewed.
+      VISIT_COUNTER_ENABLED: ${VISIT_COUNTER_ENABLED:-false}
+    depends_on:
+      - backend
+
+  n8n:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5678/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    # Limits are a starting point for a 4 GB / 2 vCPU server (docs/DEPLOY_STAGING.md); raise them if the host is bigger.
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    networks: [automation, data]
+    <<: [*restart, *logging]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    image: n8nio/n8n:${N8N_VERSION:?set N8N_VERSION in deploy/.env to an exact, tested n8n version (never latest), see docs/N8N_HARDENING.md}
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: "5432"
+      DB_POSTGRESDB_DATABASE: n8n
+      # Own limited role that owns only the n8n database (P2-D-001); never the store's role.
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: "${N8N_DB_PASSWORD:?run setup.sh first (see deploy/README.md: n8n database role)}"
+      N8N_HOST: n8n.${DOMAIN}
+      N8N_PROTOCOL: https
+      N8N_PORT: "5678"
+      WEBHOOK_URL: https://n8n.${DOMAIN}/
+      N8N_PROXY_HOPS: "1"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?run setup.sh first}
+      GENERIC_TIMEZONE: Africa/Cairo
+      TZ: Africa/Cairo
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      # Secrets are n8n CREDENTIALS and settings are written into the workflows at import time (deploy/n8n/import.sh): nothing a
+      # Code node could read is in this container's environment, so $env and process.env are closed to workflows.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto,tls
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # Limits are a starting point for a 4 GB / 2 vCPU server (docs/DEPLOY_STAGING.md); raise them if the host is bigger.
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 256
+    networks: [web, automation]
+    <<: [*restart, *logging]
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?run setup.sh first}
+      ACME_EMAIL: ${ACME_EMAIL}
+      # Who may open the n8n editor (space separated IPs/CIDRs). Empty = nobody. Webhooks are not affected.
+      N8N_UI_ALLOWED_IPS: ${N8N_UI_ALLOWED_IPS:-127.0.0.1}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - admin
+      - store
+      - n8n
+
+  # Scheduled calls the backend needs (were GitHub Actions / Vercel Cron before).
+  cron:
+    # Limits are a starting point for a 4 GB / 2 vCPU server (docs/DEPLOY_STAGING.md); raise them if the host is bigger.
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 256
+    networks: [web]
+    <<: [*restart, *logging]
+    image: alpine:3.20
+    environment:
+      INTERNAL_CRON_SECRET: ${INTERNAL_CRON_SECRET}
+      # Optional: lets a failed job message the owner (see cron-job.sh). Empty = log line only.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_OWNER_CHAT_ID: ${TELEGRAM_OWNER_CHAT_ID:-}
+    volumes:
+      - ./cron-job.sh:/usr/local/bin/cron-job.sh:ro
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache curl >/dev/null
+        # crond does not pass the container env to jobs, so the secret is written in at start.
+        cat > /etc/crontabs/root <<EOF
+        */5 * * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh expire-reservations 60 /api/v1/internal/expire-reservations
+        * * * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh agent-events-dispatch 60 /api/v1/internal/agent-events/dispatch
+        */15 * * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh notifications-dispatch 90 /api/v1/internal/notifications/dispatch
+        17 3 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh cleanup-login-locks 60 /api/v1/internal/auth/cleanup-login-locks
+        47 3 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh cleanup-refresh-tokens 60 /api/v1/internal/auth/cleanup-refresh-tokens
+        27 3 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh purge-cart-sessions 60 /api/v1/internal/cart-sessions/purge
+        37 3 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh purge-guest-sessions 60 /api/v1/internal/guest-sessions/purge
+        30 20 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh telegram-daily-report 60 /api/v1/internal/telegram/daily-report
+        EOF
+        chmod 600 /etc/crontabs/root
+        exec crond -f -l 8
+    depends_on:
+      - backend
+
+  # Daily database backups (03:30 server time), kept for 14 days in deploy/backups.
+  backup:
+    # Limits are a starting point for a 4 GB / 2 vCPU server (docs/DEPLOY_STAGING.md); raise them if the host is bigger.
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 256
+    networks: [data, web]
+    <<: [*restart, *logging]
+    image: postgres:16-alpine
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      # اختياري: مكان خارج السيرفر زي b2:rive-backups (شوف README، خطوة النسخ الاحتياطي).
+      BACKUP_RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:-}
+      # Required for the off-server copy (the dump is encrypted with it first). 16+ characters; keep a copy outside this server.
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
+    volumes:
+      - ./backups:/backups
+      - ./rclone:/root/.config/rclone
+      - ./backup.sh:/usr/local/bin/backup.sh:ro
+      - ./backup-crypto.sh:/usr/local/bin/backup-crypto.sh:ro
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache rclone openssl >/dev/null 2>&1 || echo "rclone/openssl install failed: off-server copy disabled"
+        echo "30 3 * * * PGPASSWORD='$$PGPASSWORD' BACKUP_RCLONE_REMOTE='$$BACKUP_RCLONE_REMOTE' BACKUP_PASSPHRASE='$$BACKUP_PASSPHRASE' sh /usr/local/bin/backup.sh >> /backups/backup.log 2>&1" > /etc/crontabs/root
+        chmod 600 /etc/crontabs/root
+        exec crond -f -l 8
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  n8n_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,515 @@
+{
+  "name": "[B] P2-07 | تعديل وإلغاء الطلب",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "dbe64c69-a546-4aea-8d3a-63402131f2f1",
+      "name": "تشغيل يدوي (تجريبي)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "notes": "نقطة البداية التجريبية. بعد الربط تتبدل بالمدخلات الحقيقية.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "b947c558-72d2-4ae3-a5b2-c333813ec610",
+      "name": "[معطّل] مدخل: طلب من العميلة أو منك",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ],
+      "notes": "بعد الربط: من البوت (المرحلة 3) أو من Telegram.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "d5b43dc5-0be4-4a5c-a082-60488f1fd446",
+      "name": "[معطّل] قراءة الطلبات",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ],
+      "notes": "بعد الربط: حالة الطلب وتفاصيله.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// طلبات تعديل وإلغاء. كل الأرقام والأسماء للتجربة بس. أسماء الحقول FIELD_* مؤقتة.\nconst r = (id, action, by, extra) => ({ json: { FIELD_ORDER_ID: id, action, requested_by: by, ...(extra || {}) } });\nreturn [\n  r('TEST-X1', 'CANCEL', '01000000001', { reason: 'TEST_CHANGED_MIND' }),\n  r('TEST-X2', 'CANCEL', '01000000002', { reason: 'TEST_CHANGED_MIND' }),\n  r('TEST-X3', 'CANCEL', '01000000003', { reason: 'TEST_CHANGED_MIND' }),                  // اتشحن\n  r('TEST-X4', 'EDIT_ADDRESS', 'TEST-OWNER', { payload: { governorate: 'TEST_AREA_1', address: '22 شارع الهرم' } }),\n  r('TEST-X5', 'EDIT_ADDRESS', '01000000005', { payload: { governorate: 'TEST_AREA_2', address: '5 شارع النيل' } }),\n  r('TEST-X6', 'EDIT_ADDRESS', '01000000006', { payload: { governorate: 'TEST_AREA_2', address: '9 شارع الجمهورية' } }),   // مدفوع وسعر الشحن اتغير\n  r('TEST-X7', 'CANCEL', '01000000099', { reason: 'TEST_CHANGED_MIND' }),                  // مش صاحبة الطلب\n  r('TEST-X4', 'EDIT_PHONE', 'TEST-OWNER', { payload: { phone: '01000000055' } }),\n  r('TEST-X4', 'EDIT_PHONE', 'TEST-OWNER', { payload: { phone: '0123' } }),\n  r('TEST-X8', 'CANCEL', '01000000008', { reason: 'TEST_CHANGED_MIND' }),\n  r('TEST-X8', 'EXPLODE', '01000000008'),\n  r('TEST-X9', 'CANCEL', '01000000009', { reason: 'TEST_CHANGED_MIND' }),                  // ملغي أصلًا\n  r('TEST-X2', 'CANCEL', '01000000002', { reason: 'TEST_CHANGED_MIND' }),                  // إلغاء تاني\n];"
+      },
+      "id": "312d0d24-6808-4cd6-a83f-6456d94b8b45",
+      "name": "بيانات تجريبية",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "notes": "13 طلب: إلغاء بالرد، وإلغاء بعد الشحن، وتعديل عنوان، وتعديل مدفوع بسعر مختلف، ومحاولة من رقم غريب، وتعديل رقم، ومكرر.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// مفاتيح التشغيل. بعد الربط تتقرا من جدول flags في قاعدة n8n.\n// غيّري P2_07_ENABLED إلى false وشغّلي تاني للتأكد إن المفتاح بيقفل الـ workflow.\nconst FLAGS = { P2_07_ENABLED: true, TEST_MODE: $env.ALLOW_TEST_MODE === 'true' };\nreturn $input.all().map(i => ({ json: { ...i.json, enabled: FLAGS.P2_07_ENABLED, test_mode: FLAGS.TEST_MODE } }));"
+      },
+      "id": "f75bd824-e18d-419c-965d-20abe8841b06",
+      "name": "قراءة مفتاح التشغيل",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "notes": "أول خطوة: مفتاح التشغيل والوضع التجريبي.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.enabled }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "a57a9f0d-5171-4754-a527-f14f5bee6509",
+      "name": "P2-07 شغال؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        300
+      ],
+      "notes": "لو المفتاح مقفول، الـ workflow بتقف هنا.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "f363c738-f23d-48da-990c-f16d8be88f2d",
+      "name": "متوقف بمفتاح الإيقاف",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        560
+      ],
+      "notes": "مفيش أي معالجة بتحصل لما المفتاح مقفول.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// OWNER_IDS = رقم تليجرام صاحب المتجر (اتحدد 2026-10-24).\n// خانات فاضلة: مصدر الطلبات، جدول الشحن بالمحافظة، معرّف صاحبة المتجر (لتعديل من عندك)، وقايمة أسباب الإلغاء. من غيرهم خارج التجربة بيتوقف.\nconst ORDERS_SOURCE = '';\nconst SHIPPING_TABLE_SOURCE = '';\nconst OWNER_IDS = (() => { try { const v = $env.TELEGRAM_OWNER_CHAT_ID; return v ? [String(v)] : []; } catch (e) { return []; } })();\nreturn $input.all().map(i => {\n  const j = i.json;\n  if (!j.test_mode) return { json: { ...j, status: 'REJECTED_NOT_CONFIGURED' } };\n  return i;\n});"
+      },
+      "id": "b9dfbb19-15d5-4391-b7d8-28afc716b1f0",
+      "name": "التحقق وتجهيز المدخلات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ],
+      "notes": "خارج التجربة بيتوقف لحد ما المصادر تتحدد.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "function normalizePhone(raw) {\n  if (raw === undefined || raw === null) return null;\n  let d = String(raw).replace(/[\\s\\-().]/g, '');\n  d = d.replace(/[\\u0660-\\u0669]/g, ch => String(ch.charCodeAt(0) - 0x0660));\n  if (d.startsWith('+')) d = d.slice(1);\n  if (d.startsWith('0020')) d = d.slice(4);\n  else if (d.startsWith('20') && d.length === 12) d = d.slice(2);\n  else if (d.startsWith('0') && d.length === 11) d = d.slice(1);\n  return /^1[0125]\\d{8}$/.test(d) ? '+20' + d : null;\n}\n// تعديل وإلغاء الطلب: مسموح قبل ما الشحنة تتسلّم لشركة الشحن بس، ومن صاحبة الطلب (بالرقم) أو منك.\n// الإلغاء بيفك الحجز والكوبون والبوليصة، وبيطلب رد الفلوس لو الطلب مدفوع. تغيير العنوان لمحافظة بسعر شحن مختلف على طلب مدفوع بيستنى قرارك.\n// OWNER_IDS = رقم تليجرام صاحب المتجر (اتحدد 2026-10-24).\n// خانات فاضلة: جدول الشحن الحقيقي، OWNER_IDS. القيم التجريبية للتجربة بس.\nconst OWNER_IDS = (() => { try { const v = $env.TELEGRAM_OWNER_CHAT_ID; return v ? [String(v)] : []; } catch (e) { return []; } })();\nconst TEST_OWNERS = ['TEST-OWNER'];\nconst SHIPPING_TABLE = {};\nconst TEST_SHIPPING = { TEST_AREA_1: 10, TEST_AREA_2: 20 };\nconst EDITABLE = ['AWAITING_PAYMENT', 'PAYMENT_FAILED', 'AWAITING_CONFIRMATION', 'AWAITING_TRANSFER', 'PAID', 'CONFIRMED', 'READY_TO_SHIP'];\nconst PAID_STATES = ['PAID', 'READY_TO_SHIP'];\nconst TEST_ORDERS = {\n  'TEST-X1': { state: 'AWAITING_PAYMENT', phone: '+201000000001', method: 'CARD', total: 110, shipping: 10, gov: 'TEST_AREA_1', coupon: true, waybill: false },\n  'TEST-X2': { state: 'PAID', phone: '+201000000002', method: 'CARD', total: 210, shipping: 10, gov: 'TEST_AREA_1', coupon: false, waybill: false },\n  'TEST-X3': { state: 'SHIPPED', phone: '+201000000003', method: 'CARD', total: 110, shipping: 10, gov: 'TEST_AREA_1', coupon: false, waybill: true },\n  'TEST-X4': { state: 'AWAITING_CONFIRMATION', phone: '+201000000004', method: 'COD', total: 60, shipping: 10, gov: 'TEST_AREA_1', coupon: false, waybill: false },\n  'TEST-X5': { state: 'AWAITING_PAYMENT', phone: '+201000000005', method: 'CARD', total: 110, shipping: 10, gov: 'TEST_AREA_1', coupon: false, waybill: false },\n  'TEST-X6': { state: 'PAID', phone: '+201000000006', method: 'CARD', total: 110, shipping: 10, gov: 'TEST_AREA_1', coupon: false, waybill: false },\n  'TEST-X7': { state: 'AWAITING_PAYMENT', phone: '+201000000007', method: 'CARD', total: 110, shipping: 10, gov: 'TEST_AREA_1', coupon: false, waybill: false },\n  'TEST-X8': { state: 'READY_TO_SHIP', phone: '+201000000008', method: 'CARD', total: 210, shipping: 10, gov: 'TEST_AREA_1', coupon: false, waybill: true },\n  'TEST-X9': { state: 'CANCELLED', phone: '+201000000009', method: 'CARD', total: 110, shipping: 10, gov: 'TEST_AREA_1', coupon: false, waybill: false },\n};\nconst str = v => typeof v === 'string' && v.length > 0;\nlet orders = null;\nreturn $input.all().map(i => {\n  const j = i.json;\n  if (j.status) return { json: { ...j, actions: [], alerts: [], records: [] } };\n  if (orders === null) orders = j.test_mode ? JSON.parse(JSON.stringify(TEST_ORDERS)) : {};\n  const owners = j.test_mode ? TEST_OWNERS : OWNER_IDS;\n  const table = j.test_mode ? TEST_SHIPPING : SHIPPING_TABLE;\n  const id = j.FIELD_ORDER_ID;\n  const done = (status, extra) => ({ json: { ...j, status, actions: [], ...(extra || {}) } });\n  if (!str(id) || !['CANCEL', 'EDIT_ADDRESS', 'EDIT_PHONE'].includes(j.action) || !str(j.requested_by)) return done('REJECTED_BAD_PAYLOAD');\n  const o = orders[id];\n  if (!o) return done('HOLD_ORDER_NOT_FOUND');\n  const isOwner = owners.includes(j.requested_by);\n  if (!isOwner && normalizePhone(j.requested_by) !== o.phone) return done('SECURITY_ORDER_ACCESS_DENIED');\n  if (o.state === 'CANCELLED') return done('SKIPPED_ALREADY_CANCELLED');\n  if (!EDITABLE.includes(o.state)) return done('REJECTED_ORDER_LOCKED', { message_key: 'MSG_ORDER_LOCKED' });\n  if (j.action === 'CANCEL') {\n    if (!str(j.reason)) return done('REJECTED_BAD_PAYLOAD');\n    const actions = [{ action: 'RELEASE_INVENTORY' }];\n    if (o.coupon) actions.push({ action: 'RELEASE_COUPON' });\n    if (o.waybill) actions.push({ action: 'CANCEL_WAYBILL' });\n    if (['CARD', 'WALLET_MANUAL'].includes(o.method) && PAID_STATES.includes(o.state)) actions.push({ action: o.method === 'CARD' ? 'REFUND_PAYMOB' : 'REFUND_MANUAL_WALLET', value: o.total });\n    o.state = 'CANCELLED';\n    return done('CANCELLED', { actions, message_key: 'MSG_ORDER_CANCELLED', cancel_reason: j.reason });\n  }\n  if (j.action === 'EDIT_PHONE') {\n    const p = normalizePhone(j.payload && j.payload.phone);\n    if (!p) return done('REJECTED_INVALID_PHONE');\n    o.phone = p;\n    return done('PHONE_UPDATED', { actions: [{ action: 'UPDATE_PHONE', value: p }] });\n  }\n  const p = j.payload || {};\n  if (!str(p.governorate) || !str(p.address)) return done('REJECTED_BAD_PAYLOAD');\n  if (table[p.governorate] === undefined) return done('REJECTED_AREA_NOT_SERVED');\n  const newShip = table[p.governorate];\n  const actions = [{ action: 'REVALIDATE_ADDRESS' }];\n  if (o.waybill) actions.push({ action: 'UPDATE_WAYBILL' });\n  if (newShip !== o.shipping) {\n    if (['CARD', 'WALLET_MANUAL'].includes(o.method) && PAID_STATES.includes(o.state)) return done('HOLD_PRICE_CHANGE_PAID');\n    const newTotal = o.total - o.shipping + newShip;\n    o.total = newTotal; o.shipping = newShip; actions.push({ action: 'UPDATE_TOTAL', value: newTotal });\n  }\n  o.gov = p.governorate;\n  return done('ADDRESS_UPDATED', { actions });\n});"
+      },
+      "id": "9a5388a0-47d0-4e48-9b8d-7523447e4459",
+      "name": "تعديل وإلغاء الطلب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        300
+      ],
+      "notes": "تحقق الصلاحية والحالة، وتنفيذ الإلغاء أو التعديل.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nconst alert = (code, ref, j) => out.push({ json: { kind: 'ALERT', alert_source: 'P2-07', alert_code: code, alert_ref: ref, test_mode: j.test_mode } });\nfor (const i of $input.all()) {\n  const j = i.json, s = j.status;\n  if (s === 'REJECTED_NOT_CONFIGURED') { alert(s, '-', j); continue; }\n  const id = j.FIELD_ORDER_ID || '-';\n  out.push({ json: { kind: 'RESULT', order_id: id, action: j.action || '-', status: s, test_mode: j.test_mode } });\n  (j.actions || []).forEach(a => out.push({ json: { kind: 'ACTION', order_id: id, action: a.action, value: a.value === undefined ? null : a.value, test_mode: j.test_mode } }));\n  if (j.cancel_reason) out.push({ json: { kind: 'RECORD', tab: 'cancellations', order_id: id, reason: j.cancel_reason, test_mode: j.test_mode } });\n  if (j.message_key) out.push({ json: { kind: 'CUSTOMER_MESSAGE', order_id: id, template: j.message_key, test_mode: j.test_mode } });\n  if (['SECURITY_ORDER_ACCESS_DENIED', 'HOLD_PRICE_CHANGE_PAID', 'REJECTED_ORDER_LOCKED', 'REJECTED_INVALID_PHONE', 'HOLD_ORDER_NOT_FOUND', 'REJECTED_AREA_NOT_SERVED'].includes(s)) alert(s, id, j);\n  if (s === 'REJECTED_BAD_PAYLOAD') alert(s, '-', j);\n}\nreturn out;"
+      },
+      "id": "3e143c8d-04cc-4bb3-8735-4aa6cd8ed786",
+      "name": "تجهيز المخرجات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ],
+      "notes": "كل نتيجة وتنبيه وإجراء: عناصر منفصلة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'ACTION' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "8a0d71cf-a2a2-4bf0-9826-2c69b863c821",
+      "name": "إجراء؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        100
+      ],
+      "notes": "الإجراءات.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "758145b2-8638-46b9-87e1-20560f05fcb1",
+      "name": "[معطّل] تنفيذ الإجراء",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        60
+      ],
+      "notes": "بعد الربط: فك الحجز (P2-04)، الكوبون (P2-08)، البوليصة (P2-01)، الرد المالي (P2-06).",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'RECORD' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "90ca0b9e-913e-48a6-b8a8-3e1c7e2eb31f",
+      "name": "تسجيل؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        300
+      ],
+      "notes": "أسباب الإلغاء.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "f1afa5c4-ecb6-478e-b1a2-cf351f269b3c",
+      "name": "[معطّل] Sheets: تاب cancellations",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        260
+      ],
+      "notes": "بعد الربط: تسجيل سبب الإلغاء.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'CUSTOMER_MESSAGE' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "ffcc2316-0391-4b5c-bb58-24ee737a0acb",
+      "name": "رسالة عميلة؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        500
+      ],
+      "notes": "رسايل العميلة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "a142922e-8e02-4451-bff8-9a32f5fb4d73",
+      "name": "[معطّل] بوابة الإرسال P1-13",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        460
+      ],
+      "notes": "بعد الربط: قرار الإرسال.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "9ba5df46-5921-4a86-a02a-3463c24cc569",
+      "name": "[معطّل] واتساب: تأكيد أو رفض",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2340,
+        460
+      ],
+      "notes": "بعد ربط واتساب (المرحلة 3).",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'ALERT' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "96b72ee6-e86e-4066-95ad-6f8a3e238e05",
+      "name": "تنبيه؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        700
+      ],
+      "notes": "التنبيهات.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "bc824e0a-b73e-48b9-8636-9d220dc5e3d2",
+      "name": "[معطّل] تنبيه عبر P1-05",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        660
+      ],
+      "notes": "بعد الربط: تنبيه عبر P1-05.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map(i => i.json);\nconst same = (a, b) => JSON.stringify(a) === JSON.stringify(b);\nconst res = items.filter(j => j.kind === 'RESULT').map(j => j.order_id + ':' + j.status);\nconst acts = items.filter(j => j.kind === 'ACTION').map(j => j.order_id + ':' + j.action + (j.value === null ? '' : ':' + j.value));\nconst recs = items.filter(j => j.kind === 'RECORD').length;\nconst alerts = items.filter(j => j.kind === 'ALERT').map(j => j.alert_code + '|' + j.alert_ref).sort();\nconst check = {\n  results: same(res, ['TEST-X1:CANCELLED', 'TEST-X2:CANCELLED', 'TEST-X3:REJECTED_ORDER_LOCKED', 'TEST-X4:ADDRESS_UPDATED', 'TEST-X5:ADDRESS_UPDATED', 'TEST-X6:HOLD_PRICE_CHANGE_PAID',\n    'TEST-X7:SECURITY_ORDER_ACCESS_DENIED', 'TEST-X4:PHONE_UPDATED', 'TEST-X4:REJECTED_INVALID_PHONE', 'TEST-X8:CANCELLED', 'TEST-X8:REJECTED_BAD_PAYLOAD', 'TEST-X9:SKIPPED_ALREADY_CANCELLED', 'TEST-X2:SKIPPED_ALREADY_CANCELLED']),\n  actions: same(acts, ['TEST-X1:RELEASE_INVENTORY', 'TEST-X1:RELEASE_COUPON', 'TEST-X2:RELEASE_INVENTORY', 'TEST-X2:REFUND_PAYMOB:210', 'TEST-X4:REVALIDATE_ADDRESS', 'TEST-X5:REVALIDATE_ADDRESS', 'TEST-X5:UPDATE_TOTAL:120',\n    'TEST-X4:UPDATE_PHONE:+201000000055', 'TEST-X8:RELEASE_INVENTORY', 'TEST-X8:CANCEL_WAYBILL', 'TEST-X8:REFUND_PAYMOB:210']),\n  records: recs === 3,\n  alerts: same(alerts, ['HOLD_PRICE_CHANGE_PAID|TEST-X6', 'REJECTED_BAD_PAYLOAD|-', 'REJECTED_INVALID_PHONE|TEST-X4', 'REJECTED_ORDER_LOCKED|TEST-X3', 'SECURITY_ORDER_ACCESS_DENIED|TEST-X7'].sort())\n};\nconst isTest = items.every(j => j.test_mode === true);\nreturn [{ json: { check, self_test: isTest ? (Object.values(check).every(v => v) ? 'PASS' : 'FAIL') : 'N/A' } }];"
+      },
+      "id": "2c8ca5f7-0204-4044-ad34-8cabd0b27e12",
+      "name": "ملخص وفحص ذاتي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        1000
+      ],
+      "notes": "بيقارن النتايج بالمتوقع: PASS أو FAIL.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "content": "## [B] P2-07 | تعديل وإلغاء الطلب\nقبل ما الشحنة تتسلّم لشركة الشحن: العميلة (أو إنتِ) تقدر تلغي، أو تغيّر العنوان أو الرقم. بعد الشحن التعديل بيتقفل. الطلب لازم يتطلب من صاحبته (بالرقم) أو منك، وأي محاولة على طلب حد تاني بتتنبّه 🔴.\n\nالإلغاء بيفك الحجز والكوبون والبوليصة وبيطلب رد الفلوس لو الطلب مدفوع، وبيسجّل السبب. تغيير العنوان لمحافظة سعر شحنها مختلف: بيتحدّث الإجمالي لو الطلب مش مدفوع، وبيستنى قرارك لو مدفوع.\n\n**Inactive: من غير Credentials.**\n\n**خانات فاضلة:** مصدر الطلبات، جدول الشحن الحقيقي، OWNER_IDS، قايمة أسباب الإلغاء، FIELD_*. الأرقام في التجربة تجريبية بس.\n\n**النتيجة المتوقعة:** self_test = PASS",
+        "height": 760,
+        "width": 680
+      },
+      "id": "8ea1b27e-1616-4908-8a2e-d666d009bc1f",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -560
+      ]
+    }
+  ],
+  "connections": {
+    "تشغيل يدوي (تجريبي)": {
+      "main": [
+        [
+          {
+            "node": "بيانات تجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بيانات تجريبية": {
+      "main": [
+        [
+          {
+            "node": "قراءة مفتاح التشغيل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة مفتاح التشغيل": {
+      "main": [
+        [
+          {
+            "node": "P2-07 شغال؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P2-07 شغال؟": {
+      "main": [
+        [
+          {
+            "node": "التحقق وتجهيز المدخلات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "متوقف بمفتاح الإيقاف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التحقق وتجهيز المدخلات": {
+      "main": [
+        [
+          {
+            "node": "تعديل وإلغاء الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تعديل وإلغاء الطلب": {
+      "main": [
+        [
+          {
+            "node": "تجهيز المخرجات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إجراء؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] تنفيذ الإجراء",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "تسجيل؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] Sheets: تاب cancellations",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "رسالة عميلة؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] بوابة الإرسال P1-13",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "[معطّل] بوابة الإرسال P1-13": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] واتساب: تأكيد أو رفض",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تنبيه؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] تنبيه عبر P1-05",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "تجهيز المخرجات": {
+      "main": [
+        [
+          {
+            "node": "إجراء؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تسجيل؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "رسالة عميلة؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تنبيه؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ملخص وفحص ذاتي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "wfp207"
+}

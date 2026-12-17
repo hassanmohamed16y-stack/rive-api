@@ -1,0 +1,106 @@
+{
+  "name": "P2-14 | مسودة أمر توريد",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 12,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "bd4c4f0e-c6c6-4969-9df3-d494c81007f9",
+      "name": "كل يوم 12 الظهر (القاهرة)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// P2-14: مسودة أمر توريد. بيجمّع المقاسات/الألوان اللي مخزونها قل (من 1 لحد الحد الأدنى) ويجهّز لك رسالة جاهزة تنسخيها للمورد.\n// مابيبعت حاجة للمورد. الأرقام فوق (الحد والمخزون المستهدف) اقتراحي ونعدّلها على كلامك. أقل كمية عند المورد انتي اللي بتراجعيها.\n// مابيكررش نفس المسودة: بيبعت بس لما صنف جديد ينضم لقايمة النواقص.\nconst SRC = 'P2-14';\nconst REORDER_AT = 3, TARGET = 10;\nconst alert = (code, ref, text) => ({ json: { alert_source: SRC, alert_code: code, alert_ref: String(ref), text } });\nconst rive = path => __gw('rive', 'GET', path);\n// RIV-REV-041/043: the agent feeds are paged (next_cursor). Read EVERY page; any failed page or an unfinished walk gives null so\n// the workflow raises its own \"could not read\" alert instead of reporting numbers computed from the first page only.\nconst riveAll = async (path) => {\n  const rows = [];\n  let cursor;\n  for (let page = 0; page < 60; page++) {\n    const r = await rive(path + (cursor ? (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(cursor) : ''));\n    if (r.statusCode !== 200 || !r.body || !Array.isArray(r.body.data)) return null;\n    rows.push(...r.body.data);\n    if (!r.body.has_more || !r.body.next_cursor) return rows;\n    cursor = r.body.next_cursor;\n  }\n  return null;\n};\nconst egp = p => (Math.round(Number(p) || 0) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });\nconst cairoDay = () => new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Africa/Cairo' });\nconst sd = $getWorkflowStaticData('global');\nconst label = (p, v) => `${p.name} - ${v.sku}${v.size ? ' (' + v.size + ')' : ''}`;\nconst loadProducts = async () => {\n  const all = await riveAll('/products');\n  if (all === null) return null;\n  return all.filter(p => p && (p.status === 'ACTIVE' || p.status === 'PUBLISHED'));\n};\nconst products = await loadProducts();\nif (products === null) return [alert('PO_PENDING_APPROVAL', 'products', '🟡 ماقدرتش أقرا المخزون من الموقع. مسودة التوريد اتأجلت.')];\nconst need = [];\nfor (const p of products) for (const v of (p.variants || [])) {\n  const stock = Number(v.stock) || 0;\n  if (v.available !== false && stock >= 1 && stock <= REORDER_AT) need.push({ p, v, stock, qty: TARGET - stock });\n}\nconst keys = need.map(n => n.v.sku);\nconst prev = new Set(sd.keys || []);\nsd.keys = keys;   // بنفتكر اللي اتنبّهنا عليه، وبنرجع نبعت بس لما صنف جديد ينضم للقايمة\nif (!need.length || !keys.some(k => !prev.has(k))) return [];\nconst total = need.reduce((s, n) => s + n.qty, 0);\nconst lines = need.slice(0, 25).map(n => `• ${label(n.p, n.v)}: ${n.qty}`);\nconst text = '💬 مسودة أمر توريد (مابتتبعتش لوحدها):\\nأهلاً، عايزة أطلب:\\n' + lines.join('\\n') + (need.length > 25 ? `\\n... و${need.length - 25} صنف تاني` : '') +\n  `\\nالإجمالي ${total} قطعة. ياريت تأكدلي المتاح والسعر.\\n(راجعي أقل كمية عند المورد قبل ما تبعتيها. المخزون الحالي واصل ${REORDER_AT} أو أقل، والمستهدف ${TARGET} لكل صنف.)`;\nreturn [alert('SUPPLIER_DRAFT_ORDER', 'reorder', text)];\n"
+      },
+      "id": "97d82431-c3d7-430d-9bf7-941fadf35edc",
+      "name": "مسودة أمر التوريد",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "492d46c5-d4db-4f7b-a839-9de65ffc315a",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P2-14 | مسودة أمر توريد\nكل يوم: لو صنف مخزونه وصل 3 أو أقل بيجهّز لك رسالة جاهزة للمورد (المستهدف 10 لكل صنف) وبيبعتها لك على تليجرام.\nمابيبعتش للمورد لوحده. الأرقام (3 و10) فوق في الكود ونعدّلها.",
+        "height": 260,
+        "width": 520
+      },
+      "id": "ad9f58b8-3dde-4040-bfc7-a8a581de3c8e",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "كل يوم 12 الظهر (القاهرة)": {
+      "main": [
+        [
+          {
+            "node": "مسودة أمر التوريد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "مسودة أمر التوريد": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp214"
+}

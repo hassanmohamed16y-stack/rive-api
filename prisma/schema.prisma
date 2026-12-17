@@ -1,0 +1,1315 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  runtime         = "nodejs"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [pg_trgm]
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  PUBLISHED
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  ONLINE
+  COD
+  /// Bank transfer through InstaPay; the customer uploads a screenshot, the owner confirms it.
+  INSTAPAY
+  /// Mobile wallet transfer (Vodafone Cash); same screenshot + owner review flow.
+  VODAFONE_CASH
+}
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+}
+
+enum Size {
+  XS
+  S
+  M
+  L
+  XL
+  XXL
+  /// One size fits all ("فري سايز"). The dashboard uses it when no size is chosen.
+  FREE_SIZE
+}
+
+enum CouponType {
+  PERCENTAGE
+  FIXED
+}
+
+enum WorkflowTrustLevel {
+  suggestion_only
+  requires_approval
+  auto_execute
+}
+
+enum AutomationRunStatus {
+  success
+  failed
+  running
+}
+
+enum PendingApprovalStatus {
+  pending
+  approved
+  rejected
+}
+
+enum MessageTemplateChannel {
+  email
+  whatsapp
+}
+
+enum DeletionRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id                         String             @id @default(cuid())
+  fullName                   String
+  email                      String             @unique
+  username                   String?            @unique
+  passwordHash               String
+  role                       UserRole           @default(CUSTOMER)
+  roleId                     String?
+  roleRecord                 Role?              @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  isActive                   Boolean            @default(true)
+  isBlocked                  Boolean            @default(false)
+  lastLoginAt                DateTime?
+  emailVerifiedAt            DateTime?
+  emailVerificationToken     String?            @unique
+  emailVerificationExpiresAt DateTime?
+  passwordResetToken         String?            @unique
+  passwordResetExpiresAt     DateTime?
+  twoFactorSecretEnc         String?
+  twoFactorEnabledAt         DateTime?
+  twoFactorLastUsedStep      Int?
+  failedLoginAttempts        Int                @default(0)
+  lockedUntil                DateTime?
+  /// P2-B-001: wrong 2FA / second-factor attempts. NOT reset by a correct password, only by a correct second factor or a lock.
+  twoFactorFailedAttempts    Int                @default(0)
+  deletedAt                  DateTime?
+  createdAt                  DateTime           @default(now())
+  updatedAt                  DateTime           @updatedAt
+  orders                     Order[]
+  createdProducts            Product[]          @relation("ProductCreatedBy")
+  updatedProducts            Product[]          @relation("ProductUpdatedBy")
+  createdCategories          Category[]         @relation("CategoryCreatedBy")
+  updatedCategories          Category[]         @relation("CategoryUpdatedBy")
+  updatedOrders              Order[]            @relation("OrderUpdatedBy")
+  refreshTokens              RefreshToken[]
+  auditLogs                  AuditLog[]
+  loginLocks                 LoginLock[]
+  metaConversations          MetaConversation[]
+  resolvedPendingApprovals   PendingApproval[]  @relation("PendingApprovalResolvedBy")
+  requestedRefunds           Refund[]           @relation("RefundRequestedBy")
+  internalNotes              InternalNote[]     @relation("InternalNoteCreatedBy")
+  referralCodes              ReferralCode[]
+  cartSessions               CartSession[]
+  reviews                    Review[]
+  wishlistItems              WishlistItem[]
+  dataDeletionRequests       DataDeletionRequest[]
+  twoFactorRecoveryCodes     TwoFactorRecoveryCode[]
+  pushSubscriptions          PushSubscription[]
+
+  @@index([roleId])
+  @@index([deletedAt])
+}
+
+/// A 2FA challenge token (its jti) that has already completed a login: single use (RIV-REV-017).
+model TwoFactorChallengeUse {
+  jti       String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model TwoFactorRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  label       String
+  createdAt   DateTime         @default(now())
+  users       User[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  label       String
+  createdAt   DateTime         @default(now())
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  isFeatured  Boolean   @default(false)
+  createdById String?
+  createdBy   User?     @relation("CategoryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById String?
+  updatedBy   User?     @relation("CategoryUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@index([isFeatured])
+}
+
+model Collection {
+  id          String              @id @default(cuid())
+  name        String              @unique
+  slug        String              @unique
+  description String?
+  imageUrl    String?
+  isFeatured  Boolean             @default(false)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  products    ProductCollection[]
+
+  @@index([isFeatured])
+}
+
+model ProductCollection {
+  productId    String
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@id([productId, collectionId])
+  @@index([collectionId])
+}
+
+model Product {
+  id               String              @id @default(cuid())
+  name             String
+  slug             String              @unique
+  description      String?
+  shortDescription String?
+  seoTitle         String?
+  seoDescription   String?
+  price            Decimal             @db.Decimal(10, 2)
+  compareAtPrice   Decimal?            @db.Decimal(10, 2)
+  /// Maintained by PostgreSQL (generated column, migration 20261220000000): compareAtPrice > price. Never written by the app.
+  hasDiscount      Boolean?            @default(dbgenerated())
+  /// Maintained by PostgreSQL (generated column, migration 20261218000000): folded name + descriptions for Arabic search. Never written by the app.
+  searchText       String?             @default(dbgenerated())
+  isFeatured       Boolean             @default(false)
+  status           ProductStatus       @default(ACTIVE)
+  displayOrder     Int                 @default(0)
+  categoryId       String
+  category         Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdById      String?
+  createdBy        User?               @relation("ProductCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById      String?
+  updatedBy        User?               @relation("ProductUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  images           ProductImage[]
+  variants         ProductVariant[]
+  collections      ProductCollection[]
+  priceTiers       PriceTier[]
+  reviews          Review[]
+  wishlistItems    WishlistItem[]
+  priceHistory     PriceHistory[]
+  cost             ProductCost?
+  deletedAt        DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([categoryId])
+  @@index([deletedAt])
+  @@index([status])
+  @@index([isFeatured])
+  @@index([displayOrder])
+  @@index([status, isFeatured])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([shortDescription(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_searchText_trgm_idx")
+  slugHistory      ProductSlugHistory[]
+}
+
+/// Purchase cost per product. Kept in its own table on purpose: public product
+/// queries return whole Product rows, so a column there would leak the cost.
+model ProductCost {
+  productId String   @id
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  costPrice Decimal  @db.Decimal(10, 2)
+  updatedAt DateTime @updatedAt
+}
+
+/// A6: old slugs of a product (migration 20261219000000_product_slug_history); the live slug always wins over a history row.
+model ProductSlugHistory {
+  id        String   @id @default(cuid())
+  productId String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  altText   String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+model ProductVariant {
+  id          String      @id @default(cuid())
+  productId   String
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku         String      @unique
+  colorHex    String?
+  size        Size?
+  attributes  Json?
+  price       Decimal     @db.Decimal(10, 2)
+  stock       Int         @default(0)
+  isAvailable Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems   OrderItem[]
+  priceHistory PriceHistory[]
+  lowStockAlert LowStockAlertState?
+
+  @@index([productId])
+  @@index([productId, colorHex])
+}
+
+model PriceHistory {
+  id               String          @id @default(cuid())
+  productId        String?
+  product          Product?        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productVariantId String?
+  productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  oldPrice         Decimal         @db.Decimal(10, 2)
+  newPrice         Decimal         @db.Decimal(10, 2)
+  changedById      String?
+  createdAt        DateTime        @default(now())
+
+  @@index([productId])
+  @@index([productVariantId])
+  @@index([createdAt])
+}
+
+model PriceTier {
+  id              String   @id @default(cuid())
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  minQuantity     Int
+  discountPercent Decimal? @db.Decimal(5, 2)
+  fixedPrice      Decimal? @db.Decimal(10, 2)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([productId])
+}
+
+model Coupon {
+  id               String     @id @default(cuid())
+  code             String     @unique
+  type             CouponType @default(PERCENTAGE)
+  value            Decimal    @db.Decimal(10, 2)
+  expiresAt        DateTime?
+  usageLimit       Int?
+  usageCount       Int        @default(0)
+  usagePerCustomer Int?
+  minOrderAmount   Decimal?   @db.Decimal(10, 2)
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  orders           Order[]
+}
+
+model Order {
+  id                   String        @id @default(cuid())
+  notificationOutbox   NotificationOutbox[]
+  guestSessionEntries  GuestSessionEntry[]
+  orderNumber          String        @unique
+  idempotencyKey       String?       @unique
+  guestAccessToken     String?       @unique
+  /// When the guest access token stops working (campaign 2). NULL = a token issued before this column existed: it keeps working until a
+  /// deliberate backfill gives it a date (see docs/GUEST_TOKEN_EXPIRY.md). Migration 20261118000000_guest_token_expiry.
+  guestAccessTokenExpiresAt DateTime?
+  userId               String?
+  user                 User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status               OrderStatus   @default(PENDING)
+  paymentStatus        PaymentStatus @default(PENDING)
+  paymentMethod        PaymentMethod @default(ONLINE)
+  /// Screenshot of an InstaPay / Vodafone Cash transfer, uploaded by the customer.
+  paymentProofUrl      String?
+  paymentProofAt       DateTime?
+  codFee               Decimal       @default(0) @db.Decimal(10, 2)
+  subtotal             Decimal       @default(0) @db.Decimal(10, 2)
+  discount             Decimal       @default(0) @db.Decimal(10, 2)
+  shippingFee          Decimal       @default(0) @db.Decimal(10, 2)
+  totalAmount          Decimal       @db.Decimal(10, 2)
+  customerName         String?
+  customerEmail        String?
+  shippingAddress      String?
+  shippingCity         String?
+  shippingCountry      String?
+  shippingPhone        String?
+  shippingZipCode      String?
+  carrier              String?
+  trackingNumber       String?
+  trackingUrl          String?
+  notes                String?
+  /// The customer ticked the (unchecked by default) marketing consent box at checkout.
+  marketingOptIn       Boolean       @default(false)
+  /// The customer explicitly agreed to ads measurement (separate, unchecked box). Without it no Meta event is ever sent for the order.
+  adsConsent           Boolean       @default(false)
+  /// Meta Conversions API Purchase: claim time (stops two sweeps sending at once) and the time it was accepted (one event per order, ever).
+  metaPurchaseAttemptAt DateTime?
+  metaPurchaseSentAt   DateTime?
+  /// Meta refused the event for good (HTTP 4xx other than 429): never tried again, so refused orders cannot crowd out new ones.
+  metaPurchaseRejectedAt DateTime?
+  /// SHA-256 of the normalised e-mail (see common/utils/email-key.ts); used for the per-customer coupon limit. NULL on older orders. Migration 20261221000000.
+  customerEmailKey     String?
+  channel              String?
+  utmSource            String?
+  utmMedium            String?
+  utmCampaign          String?
+  utmContent           String?
+  reservationExpiresAt DateTime?
+  paymentSessionId     String?       @unique
+  paymobIntentionId    String?       @unique
+  paymobTransactionId  String?       @unique
+  /// Paymob order id returned by Create Intention (C-01). NULL for sessions created before it was
+  /// stored. Not yet used to bind callbacks: that waits for Paymob sandbox evidence.
+  paymobOrderId        String?       @unique
+  refunds              Refund[]
+  couponId             String?
+  coupon               Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  couponCode           String?
+  updatedById          String?
+  updatedBy            User?         @relation("OrderUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  deletedAt            DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  items                OrderItem[]
+  statusHistory        OrderStatusHistory[]
+  returnRequests       ReturnRequest[]
+
+  @@index([userId])
+  @@index([deletedAt])
+  @@index([status, reservationExpiresAt])
+  @@index([shippingPhone(ops: raw("gin_trgm_ops"))], type: Gin, map: "Order_shippingPhone_trgm_idx")
+  @@index([couponId])
+  @@index([createdAt(sort: Desc)])
+}
+
+model OrderItem {
+  id               String         @id @default(cuid())
+  orderId          String
+  order            Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productVariantId String
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  quantity         Int
+  unitPrice        Decimal        @db.Decimal(10, 2)
+  totalPrice       Decimal        @db.Decimal(10, 2)
+  /// Units of this line put back on the shelf after a return passed inspection (0..quantity, enforced by a CHECK).
+  restockedQuantity Int           @default(0)
+  createdAt        DateTime       @default(now())
+
+  @@unique([orderId, productVariantId])
+  @@index([orderId])
+  @@index([productVariantId])
+}
+
+model ProcessedStripeEvent {
+  id            String   @id @default(cuid())
+  stripeEventId String   @unique
+  eventType     String
+  orderId       String?
+  createdAt     DateTime @default(now())
+  processedAt   DateTime @default(now())
+
+  @@index([orderId])
+  @@index([eventType, processedAt])
+}
+
+model ProcessedPaymobEvent {
+  id                  String   @id @default(cuid())
+  paymobTransactionId String   @unique
+  eventType           String
+  orderId             String?
+  createdAt           DateTime @default(now())
+  processedAt         DateTime @default(now())
+
+  @@index([orderId])
+  @@index([eventType, processedAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  /// Same value for every rotation of one login (one device/browser).
+  sessionId String?
+  userAgent String?
+  ip        String?
+
+  @@index([userId])
+  @@index([sessionId])
+}
+
+/// F-04: refund lifecycle (one row per refund attempt). PENDING = order claimed, Paymob not called
+/// yet; PROCESSING = the call is being made; CONFIRMED / FAILED = Paymob's answer; UNKNOWN = no
+/// answer (network error, timeout or crash during the call): check Paymob before resolving it.
+enum RefundStatus {
+  PENDING
+  PROCESSING
+  CONFIRMED
+  FAILED
+  UNKNOWN
+}
+
+/// At most one active refund (PENDING / PROCESSING / CONFIRMED / UNKNOWN) per order: enforced by
+/// the order's PAID -> REFUNDED claim and by the partial unique index "Refund_one_active_per_order"
+/// in migration 20261106130000_refund_lifecycle (not expressible in this schema).
+model Refund {
+  id                  String       @id @default(cuid())
+  orderId             String
+  order               Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  status              RefundStatus @default(PENDING)
+  amountCents         Int
+  paymobTransactionId String
+  paymobRefundId      String?      @unique
+  idempotencyKey      String       @unique
+  requestedById       String?
+  requestedBy         User?        @relation("RefundRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  /// The approved return that allowed refunding a shipped / delivered card order (Phase 4C).
+  returnRequestId     String?
+  returnRequest       ReturnRequest? @relation(fields: [returnRequestId], references: [id], onDelete: Restrict)
+  failureReason       String?
+  processingAt        DateTime?
+  completedAt         DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  @@index([orderId])
+  @@index([status, updatedAt])
+  @@index([returnRequestId])
+}
+
+enum NotificationOutboxStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  UNKNOWN
+}
+
+/// Customer notifications that must not be lost or sent twice (campaign 2, F-04 / N-6). A row is written in the SAME transaction as the
+/// event that causes it; a worker sends it with a lease and a fence; every outcome is a state, never a swallowed error:
+///   PENDING -> SENDING -> SENT | PENDING (retry with backoff) | FAILED (needs a person or a fix) | UNKNOWN (the provider may have
+///   delivered it: never re-sent automatically). One row per (orderId, type): the unique index is the idempotency.
+/// Migration 20261117000000_notification_outbox.
+model NotificationOutbox {
+  id                String                   @id @default(cuid())
+  orderId           String
+  order             Order                    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// e.g. "payment_verified_late"
+  type              String
+  channel           String                   @default("whatsapp")
+  status            NotificationOutboxStatus @default(PENDING)
+  attempts          Int                      @default(0)
+  nextAttemptAt     DateTime                 @default(now())
+  leaseToken        String?
+  leaseUntil        DateTime?
+  /// WhatsApp message id returned by the provider (only when it really answered with one)
+  providerMessageId String?
+  /// "free_text" | "template" | null (not sent yet)
+  sentAs            String?
+  /// short machine code of the last failure (never a phone number, a token or a provider body)
+  lastError         String?
+  resolvedNote      String?
+  resolvedById      String?
+  createdAt         DateTime                 @default(now())
+  sentAt            DateTime?
+  updatedAt         DateTime                 @updatedAt
+
+  @@unique([orderId, type])
+  @@index([status, nextAttemptAt])
+}
+
+/// F-09 / F-03: one row per reconciliation job ("paymob"). It is a lease lock (lockToken + lockedUntil, taken and
+/// extended with compare-and-set updates, never held past lockedUntil) and the scan checkpoint (the last
+/// (createdAt, id) fully checked) so a scan that stopped early resumes where it stopped. Migration
+/// 20261115000000_reconciliation_state; rollback in prisma/rollback.
+model ReconciliationState {
+  id              String    @id
+  lockToken       String?
+  /// Fencing generation: +1 on every acquisition. Every write of a running worker is conditional on (lockToken, lockGeneration),
+  /// so a worker whose lease was taken over can no longer renew, checkpoint or release (migration 20261116000000).
+  lockGeneration  Int       @default(0)
+  lockedAt        DateTime?
+  lockedUntil     DateTime?
+  /// Superseded by ReconciliationCheckpoint (one cursor per scan scope); kept so migration 20261115000000 stays as it was.
+  cursorCreatedAt DateTime?
+  cursorId        String?
+  lastCompletedAt DateTime?
+  updatedAt       DateTime  @updatedAt
+}
+
+/// Where the last reconciliation scan of one SCOPE (e.g. "scan:2", "scan:30": the look-back window) stopped. Scopes never share a
+/// cursor, so a short scan cannot erase the progress of a longer one. Written only by the lease holder (fenced).
+model ReconciliationCheckpoint {
+  scopeKey        String    @id
+  cursorCreatedAt DateTime?
+  cursorId        String?
+  lastCompletedAt DateTime?
+  updatedAt       DateTime  @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String
+  changes    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model WhatsAppMessage {
+  id          String   @id @default(cuid())
+  messageId   String?  @unique
+  recipient   String
+  direction   String
+  messageType String
+  body        String
+  status      String
+  rawPayload  Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([recipient])
+  @@index([status])
+  @@index([recipient, createdAt])
+}
+
+model MetaConversation {
+  id              String        @id @default(cuid())
+  platform        String
+  platformUserId  String        @unique
+  customerName    String?
+  customerEmail   String?
+  userId          String?
+  user            User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status          String        @default("OPEN")
+  lastMessageText String?
+  lastMessageAt   DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  messages        MetaMessage[]
+
+  @@index([platform])
+  @@index([userId])
+}
+
+model MetaMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   MetaConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         String
+  text           String
+  /// Meta's message id (mid): a redelivered webhook event is dropped on this unique value.
+  externalId     String?          @unique
+  rawPayload     Json?
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId])
+}
+
+model SystemSettings {
+  id                 String   @id @default("default")
+  maintenanceMode    Boolean  @default(false)
+  enforce2FAGlobally Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model AlertSettings {
+  id                         String   @id @default("default")
+  lowStockThreshold          Int      @default(5)
+  alertEmails                String[] @default([])
+  newOrderAlertsEnabled      Boolean  @default(true)
+  lowStockAlertsEnabled      Boolean  @default(true)
+  failedPaymentAlertsEnabled Boolean  @default(true)
+  /// Remind the team about a cash-on-delivery order still unconfirmed after this many minutes (0 = off).
+  pendingReminderMinutes     Int      @default(15)
+  /// Daily sales goal in EGP (null = off). The team is told once a day when it is reached.
+  dailySalesTarget           Decimal? @db.Decimal(10, 2)
+  /// Warn when an order's profit margin (after product cost) is below this percent (null = off).
+  lowProfitPercent           Int?
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+}
+
+model SiteSettings {
+  id                    String   @id @default("default")
+  storeName             String   @default("RIVÉ")
+  logoUrl               String?
+  /// Image shown beside the "RIVÉ philosophy" story on the home page.
+  brandStoryImageUrl    String?
+  phone                 String?
+  email                 String?
+  address               String?
+  facebookUrl           String?
+  instagramUrl          String?
+  whatsappNumber        String?
+  tiktokUrl             String?
+  isMaintenanceMode     Boolean  @default(false)
+  minimumOrderAmount    Decimal  @default(0) @db.Decimal(10, 2)
+  freeShippingThreshold Decimal? @db.Decimal(10, 2)
+  codEnabled            Boolean  @default(true)
+  codFee                Decimal  @default(0) @db.Decimal(10, 2)
+  codMaxAmount          Decimal? @db.Decimal(10, 2)
+  /// Card payment (Paymob) shown at checkout. Off until a live payment account exists.
+  cardPaymentEnabled    Boolean  @default(false)
+  instapayEnabled       Boolean  @default(false)
+  /// InstaPay address or phone customers send to (shown at checkout).
+  instapayAddress       String?
+  vodafoneCashEnabled   Boolean  @default(false)
+  vodafoneCashNumber    String?
+  /// Meta (Facebook/Instagram) Pixel ID; the store loads the pixel only when set.
+  metaPixelId           String?
+  businessHours         Json?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model Bundle {
+  id          String   @id @default(cuid())
+  name        String
+  productIds  Json
+  bundlePrice Decimal  @db.Decimal(10, 2)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ReferralCode {
+  id          String           @id @default(cuid())
+  customerId  String?
+  customer    User?            @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  code        String           @unique
+  usesCount   Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  rewards     ReferralReward[]
+
+  /// RIV-REV-052: at most one code per customer (NULL customers - legacy/system codes - are not constrained).
+  @@unique([customerId])
+}
+
+model ReferralReward {
+  id             String       @id @default(cuid())
+  referralCodeId String
+  referralCode   ReferralCode @relation(fields: [referralCodeId], references: [id], onDelete: Cascade)
+  orderId        String?
+  discountAmount Decimal      @db.Decimal(10, 2)
+  createdAt      DateTime     @default(now())
+
+  @@index([referralCodeId])
+}
+
+model CartSession {
+  id             String   @id @default(cuid())
+  customerId     String?
+  customer       User?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items          Json
+  lastActivityAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([lastActivityAt])
+}
+
+/// RIV-REV-090: server-side state of a guest browser's order access. The browser holds only an opaque HttpOnly session id;
+/// only its SHA-256 is stored here. One row per (session, order); appends are serialised per session (advisory lock) and
+/// bounded (newest MAX entries survive). Rows expire (expiresAt) and carry the same access token the order already stores.
+model GuestSessionEntry {
+  id          String   @id @default(cuid())
+  sessionHash String
+  orderNumber String
+  orderId     String
+  /// P2-E-001: no longer written (the order's own token is returned from the order); kept only so old rows can be erased.
+  token       String?
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionHash, orderNumber])
+  @@index([sessionHash, createdAt])
+  @@index([expiresAt])
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  notes     String?
+  createdAt DateTime    @default(now())
+
+  @@index([orderId])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerId String?
+  customer   User?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  authorName String?
+  rating     Int
+  comment    String?  @db.Text
+  isApproved Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([productId])
+  @@index([isApproved])
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, productId])
+  @@index([customerId])
+}
+
+model ListType {
+  id        String     @id @default(cuid())
+  key       String     @unique
+  label     String
+  createdAt DateTime   @default(now())
+  items     ListItem[]
+}
+
+model ListItem {
+  id         String   @id @default(cuid())
+  listTypeId String
+  listType   ListType @relation(fields: [listTypeId], references: [id], onDelete: Cascade)
+  key        String
+  labelAr    String
+  labelEn    String?
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([listTypeId, key])
+  @@index([listTypeId])
+  @@index([isActive])
+}
+
+model ShippingZone {
+  id            String   @id @default(cuid())
+  cityLabel     String   @unique
+  price         Decimal  @db.Decimal(10, 2)
+  estimatedDays Int?
+  isActive      Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([sortOrder])
+}
+
+model Workflow {
+  id               String              @id @default(cuid())
+  name             String
+  description      String?
+  n8nWorkflowId    String?
+  isActive         Boolean             @default(true)
+  trustLevel       WorkflowTrustLevel  @default(requires_approval)
+  lastRunAt        DateTime?
+  lastRunStatus    AutomationRunStatus?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  runs             AutomationRun[]
+  pendingApprovals PendingApproval[]
+}
+
+model AutomationRun {
+  id         String              @id @default(cuid())
+  workflowId String
+  workflow   Workflow            @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  status     AutomationRunStatus
+  startedAt  DateTime            @default(now())
+  finishedAt DateTime?
+  details    String?
+  createdAt  DateTime            @default(now())
+
+  @@index([workflowId])
+}
+
+model PendingApproval {
+  id                String                @id @default(cuid())
+  workflowId        String
+  workflow          Workflow              @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  actionDescription String
+  status            PendingApprovalStatus @default(pending)
+  createdAt         DateTime              @default(now())
+  resolvedAt        DateTime?
+  resolvedByUserId  String?
+  resolvedByUser    User?                 @relation("PendingApprovalResolvedBy", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([workflowId])
+  @@index([status])
+}
+
+model MessageTemplate {
+  id        String                 @id @default(cuid())
+  key       String                 @unique
+  channel   MessageTemplateChannel
+  subject   String?
+  bodyAr    String                 @db.Text
+  bodyEn    String?                @db.Text
+  isActive  Boolean                @default(true)
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+
+  @@index([key])
+  @@index([channel])
+}
+
+model StaticPage {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  titleAr        String
+  titleEn        String?
+  contentAr      String   @db.Text
+  contentEn      String?  @db.Text
+  seoTitle       String?
+  seoDescription String?
+  isPublished    Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([slug])
+  @@index([isPublished])
+}
+
+model Banner {
+  id          String    @id @default(cuid())
+  titleAr     String
+  subtitleAr  String?
+  imageUrl    String
+  /// Optional looping hero video (landscape, desktop). imageUrl stays the poster/fallback.
+  videoUrl       String?
+  /// Optional looping hero video (portrait 9:16, phones).
+  mobileVideoUrl String?
+  linkUrl     String?
+  startsAt    DateTime
+  endsAt      DateTime
+  publishAt   DateTime?
+  unpublishAt DateTime?
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isActive])
+  @@index([startsAt, endsAt])
+  @@index([sortOrder])
+}
+
+model InternalNote {
+  id          String   @id @default(cuid())
+  content     String   @db.Text
+  entityType  String
+  entityId    String
+  createdById String?
+  createdBy   User?    @relation("InternalNoteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([entityType, entityId])
+  @@index([createdById])
+}
+
+model Supplier {
+  id                  String               @id @default(cuid())
+  name                String
+  contactName         String?
+  email               String?
+  phone               String?
+  address             String?
+  notes               String?
+  deletedAt           DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  operationalExpenses OperationalExpense[]
+
+  @@index([deletedAt])
+  @@index([name])
+}
+
+model OperationalExpense {
+  id         String    @id @default(cuid())
+  title      String
+  category   String
+  amount     Decimal   @db.Decimal(10, 2)
+  date       DateTime
+  notes      String?
+  supplierId String?
+  supplier   Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([supplierId])
+  @@index([category])
+  @@index([date])
+}
+
+/// RIV-REV-083: a partial unique index "DataDeletionRequest_userId_pending_key" (userId WHERE status = PENDING) lives in
+/// migration 20261209000000_data_deletion_one_pending; Prisma cannot model partial indexes, so it is not declared here.
+model DataDeletionRequest {
+  id          String                @id @default(cuid())
+  userId      String
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason      String?
+  status      DeletionRequestStatus @default(PENDING)
+  adminNotes  String?
+  processedAt DateTime?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+/// Outbox of events for the RIVÉ AI agent (n8n). Rows are written in the same
+/// transaction as the business change and delivered later by a worker.
+/// See docs/AGENT_EVENTS.md.
+model AgentOutbox {
+  id          String    @id
+  type        String
+  payload     Json
+  status      String    @default("pending")
+  attempts    Int       @default(0)
+  nextTryAt   DateTime  @default(now())
+  lastError   String?
+  deliveredAt DateTime?
+  /// RIV-REV-056: fresh on every claim; only the worker holding it may settle the row.
+  leaseToken  String?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, nextTryAt])
+  @@index([createdAt])
+}
+
+/// Idempotency records for calls the AI agent makes to the backend
+/// (Idempotency-Key header). A repeated key returns the stored response.
+model AgentRequest {
+  key        String   @id
+  endpoint   String
+  statusCode Int
+  response   Json
+  createdAt  DateTime @default(now())
+  /// sha256 of the canonical request (method + endpoint + payload). null on rows written before RIV-REV-002.
+  requestHash    String?
+  /// IN_PROGRESS = claimed, the side effect may be running; COMPLETED = response stored.
+  state          String    @default("COMPLETED")
+  /// An IN_PROGRESS claim can be taken over by a retry only after this time (recovers from a crashed worker).
+  leaseExpiresAt DateTime?
+
+  @@index([createdAt])
+}
+
+/// Telegram notifications to the store owner, one row per AgentOutbox event.
+/// Kept apart from AgentOutbox so the AI-agent delivery and the Telegram
+/// delivery never block each other.
+model TelegramDelivery {
+  eventId   String   @id
+  status    String   @default("sending") // sending | retry | sent | failed
+  attempts  Int      @default(0)
+  nextTryAt DateTime @default(now())
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextTryAt])
+  @@index([createdAt])
+}
+
+/// Inbound Telegram updates, stored before the webhook is acknowledged (RIV-REV-046).
+/// status: pending | processing | done | dead. update_id is Telegram's id, so a redelivery is a no-op.
+model TelegramInboxUpdate {
+  updateId    BigInt    @id
+  payload     Json
+  status      String    @default("pending")
+  attempts    Int       @default(0)
+  nextTryAt   DateTime  @default(now())
+  lastError   String?
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  @@index([status, nextTryAt])
+  @@index([createdAt])
+}
+
+/// A browser/device that installed the admin app and allowed notifications (Web Push).
+/// One row per push endpoint; the endpoint belongs to whoever subscribed last on that device.
+model PushSubscription {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  label         String?
+  userAgent     String?
+  /// Notification kinds this device wants; empty = every kind the user may see.
+  kinds         String[]  @default([])
+  /// Quiet hours in Cairo time, minutes after midnight. Only critical notifications pass.
+  quietStart    Int?
+  quietEnd      Int?
+  failureCount  Int       @default(0)
+  lastSuccessAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+/// Admin notification feed: one row per thing worth telling the team about.
+/// Filled from AgentOutbox events and from backend checks; pushed to devices once.
+model AdminNotification {
+  id            String   @id @default(cuid())
+  /// Idempotency key, e.g. "evt:<agent event id>".
+  sourceKey     String   @unique
+  kind          String
+  level         String   @default("info") // info | warning | critical
+  title         String
+  body          String   @default("")
+  url           String?
+  /// Permission an admin needs to receive it (null = every admin).
+  permission    String?
+  pushStatus    String   @default("pending") // pending | sending | retry | sent | skipped | failed
+  pushAttempts  Int      @default(0)
+  pushNextTryAt DateTime @default(now())
+  pushError     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deliveries    PushDelivery[]
+  reads         AdminNotificationRead[]
+
+  @@index([createdAt])
+  @@index([pushStatus, pushNextTryAt])
+}
+
+/// R2: one admin marked ONE notification as read (the watermark in AdminInboxState still marks "everything up to here" for "mark all").
+model AdminNotificationRead {
+  userId         String
+  notificationId String
+  readAt         DateTime          @default(now())
+  notification   AdminNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, notificationId])
+  @@index([notificationId])
+}
+
+/// Per-recipient (device) Web Push delivery state (RIV-REV-048).
+/// status: retry (not delivered yet) | sent | gone (device unsubscribed) | failed (gave up).
+model PushDelivery {
+  notificationId String
+  notification   AdminNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  subscriptionId String
+  status         String            @default("retry")
+  attempts       Int               @default(0)
+  lastError      String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @default(now()) @updatedAt
+
+  @@id([notificationId, subscriptionId])
+  @@index([status])
+}
+
+/// VAPID key pair for Web Push, generated once by the backend (private key encrypted).
+model PushKeyPair {
+  id            String   @id @default("default")
+  publicKey     String
+  privateKeyEnc String
+  createdAt     DateTime @default(now())
+}
+
+/// When each admin last opened the notifications inbox (everything newer is unread).
+model AdminInboxState {
+  userId     String   @id
+  lastReadAt DateTime
+}
+
+/// Return / exchange requests, opened by the team (customer called or messaged) or by the agent.
+/// Money is never moved here: refunds stay on the order page (orders.refund). Phase 4C: a card
+/// order that was SHIPPED or DELIVERED can be refunded only after its RETURN request was
+/// received, inspected (PASSED) and APPROVED, in that order. Migration
+/// 20261111000000_return_inspection_refund_link adds CHECK constraints for the status values and
+/// for "APPROVED only after receipt and a passed inspection" (not expressible in this schema).
+model ReturnRequest {
+  id               String    @id @default(cuid())
+  orderId          String
+  order            Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type             String    // RETURN | EXCHANGE
+  /// REQUESTED -> RECEIVED -> INSPECTED -> APPROVED | REJECTED; APPROVED -> CLOSED. Rows approved
+  /// before Phase 4C (APPROVED without receivedAt) never authorize a refund.
+  status           String    @default("REQUESTED") // REQUESTED | RECEIVED | INSPECTED | APPROVED | REJECTED | CLOSED
+  reason           String
+  /// Optional: [{ "sku": "...", "qty": 1 }]
+  items            Json?
+  note             String?
+  source           String    @default("admin") // admin | agent
+  createdById      String?
+  /// The goods physically came back.
+  receivedAt       DateTime?
+  receivedById     String?
+  receivedNote     String?
+  /// What the inspection found: PASSED | FAILED, with a mandatory note.
+  inspectedAt      DateTime?
+  inspectedById    String?
+  inspectionResult String?
+  inspectionNote   String?
+  /// Approval or rejection (returns.approve), with a mandatory note.
+  decidedById      String?
+  decidedAt        DateTime?
+  decisionNote     String?
+  /// Set when this return put its goods back on the shelf (once, in the inspection transaction).
+  stockRestoredAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  refunds          Refund[]
+
+  @@index([orderId])
+  @@index([status, createdAt])
+}
+
+/// P2-B-003 / P3-NEW-1: wrong passwords counted and locked per (account, caller address hash).
+model LoginLock {
+  userId         String
+  ipKey          String
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  updatedAt      DateTime  @default(now()) @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, ipKey])
+}
+
+/// R3: a variant that already raised its "low stock" notification. The row exists from the moment the stock fell to the threshold until the
+/// stock is above the threshold again, so the alert fires once per downward crossing and not on every order.
+model LowStockAlertState {
+  variantId    String         @id
+  variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  alertedAt    DateTime       @default(now())
+  stockAtAlert Int
+}
+
+/// D3: daily visit counts by page type and referrer category. No visitor data. Kept 400 days (see VisitsService.cleanup).
+model VisitDaily {
+  day      DateTime @db.Date
+  pageType String
+  referrer String
+  visits   Int      @default(0)
+
+  @@id([day, pageType, referrer])
+}
+
+/// D3: per-day totals; uniqueVisitors counts distinct daily hashed keys (cannot be linked across days). Kept 400 days.
+model VisitDailyTotals {
+  day            DateTime @id @db.Date
+  pageViews      Int      @default(0)
+  uniqueVisitors Int      @default(0)
+}
+
+/// D3: short-lived keyed hashes (kind "w" = one page view, "u" = one visitor of that day). Deleted after 2 days. Not reversible to an IP.
+model VisitDedup {
+  day  DateTime @db.Date
+  kind String   @db.Char(1)
+  key  String
+
+  @@id([day, kind, key])
+}

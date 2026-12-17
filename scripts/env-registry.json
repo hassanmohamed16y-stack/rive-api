@@ -1,0 +1,1079 @@
+{
+  "notVariables": {
+    "TELEGRAM_CHAT_ID": "setting of the optional host watchdog (deploy/monitoring/host-watch.sh, /etc/rive/host-watch.env), not read by the application",
+    "PAYMOB_UNAVAILABLE": "code constant in paymob.service.ts, not an environment variable",
+    "RIVE_BACKEND_READ_TOKEN": "GitHub Actions secret, not an application variable",
+    "RIVE_BACKEND_CONTRACT_REF": "GitHub Actions variable, not an application variable",
+    "RIVE_BACKEND_DIR": "local environment switch of the contract check script",
+    "STORE_URL": "command-line argument in docs, not an application variable",
+    "ADMIN_URL": "command-line argument in docs, not an application variable",
+    "BOSTA_CREATE_FAILED": "n8n alert code",
+    "BOSTA_WEBHOOK_REJECTED": "n8n alert code",
+    "PAYMOB_CARD_PAYMENTS_DISABLED": "API error code",
+    "PAYMOB_SESSION_NOT_ASSOCIATED": "API error code",
+    "PAYMOB_AUTH_FAILED": "API error code",
+    "PUBLIC_ROUTES": "code constant name",
+    "PAYMOB_INTEGRATION_ID": "retired name; the live variable is PAYMOB_INTEGRATION_ID_CARD"
+  },
+  "_comment": "Single source of truth for configuration variables. Checked by scripts/check-env-drift.cjs; docs/ENV_VARIABLES.md is generated from it (npm run docs:env). Values here are placeholders, never real secrets.",
+  "variables": [
+    {
+      "name": "ACME_EMAIL",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Email for TLS certificates (Caddy).",
+      "example": "owner@example.com"
+    },
+    {
+      "name": "ADMIN_ALERT_EMAIL",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Recipient of operational alert emails; alerts are skipped when empty.",
+      "example": "owner@example.com"
+    },
+    {
+      "name": "ADMIN_EMAIL",
+      "scope": "scripts",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Admin account targeted by scripts/disable-2fa.ts and scripts/reset-admin-password.ts (falls back to SEED_ADMIN_EMAIL; there is no built-in address).",
+      "example": "admin@example.com"
+    },
+    {
+      "name": "ADMIN_FRONTEND_URL",
+      "scope": "backend",
+      "kind": "required",
+      "secret": false,
+      "purpose": "Allowed admin dashboard origin (CORS).",
+      "example": "https://admin.example.com",
+      "deployed": true
+    },
+    {
+      "name": "ADMIN_INITIAL_PASSWORD",
+      "scope": "backend",
+      "kind": "required",
+      "secret": true,
+      "purpose": "Password of the admin account created by seeding.",
+      "example": "<strong password>",
+      "deployed": true
+    },
+    {
+      "name": "ADMIN_THROTTLE_LIMIT",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Per-minute limit for admin routes (default 120).",
+      "example": "120"
+    },
+    {
+      "name": "AGENT_BASE_URL",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "n8n base URL; events go to {AGENT_BASE_URL}/webhook/rive-events.",
+      "example": "https://n8n.example.com",
+      "deployed": true
+    },
+    {
+      "name": "AGENT_EVENTS_ENABLED",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "true sends backend events to n8n (needs AGENT_BASE_URL and RIVE_AGENT_WEBHOOK_SECRET).",
+      "example": "false",
+      "deployed": true
+    },
+    {
+      "name": "AGENT_EVENTS_TEST",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "true flags every event as a test so reports ignore it.",
+      "example": "false",
+      "deployed": true
+    },
+    {
+      "name": "AGENT_N8N_TOKEN",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": true,
+      "purpose": "The scoped agent token handed to n8n as AGENT_SERVICE_TOKEN; must equal the token inside AGENT_SERVICE_TOKENS for id \"n8n\".",
+      "example": "<openssl rand -hex 32>",
+      "deployed": true,
+      "exampleOk": true
+    },
+    {
+      "name": "AGENT_SERVICE_TOKEN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Legacy all-scope token for /api/v1/agent/*. Ignored when AGENT_SERVICE_TOKENS is set.",
+      "example": "<openssl rand -hex 32>",
+      "deployed": true
+    },
+    {
+      "name": "AGENT_SERVICE_TOKENS",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Preferred scoped agent tokens: id|scope+scope|token,id2|scope|token2. Set it only together with switching n8n to the new token.",
+      "example": "",
+      "deployed": true
+    },
+    {
+      "name": "ALLOWED_TEST_RECIPIENTS",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "n8n allow-list of test recipients while SEND_MODE is restricted.",
+      "example": ""
+    },
+    {
+      "name": "ALLOW_TEST_MODE",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "n8n: 'true' lets the workflows run in their demo/test mode (test owner id, test thresholds, payload clock). Empty or false = production behaviour: demo runs answer REJECTED_NOT_CONFIGURED. Set it only on a throwaway n8n.",
+      "example": ""
+    },
+    {
+      "name": "ANTHROPIC_API_KEY",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": true,
+      "purpose": "n8n workflows' Anthropic API key.",
+      "example": ""
+    },
+    {
+      "name": "ANTHROPIC_MODEL",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "n8n workflows' model id.",
+      "example": ""
+    },
+    {
+      "name": "AUTH_COOKIE_SAMESITE",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "strict (default) or none, for dashboard cookie sessions when admin and API do not share a registrable domain.",
+      "example": "strict"
+    },
+    {
+      "name": "AUTH_COOKIE_SECURE",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "true forces the Secure cookie flag locally (HTTPS tests). Always on outside development/test.",
+      "example": ""
+    },
+    {
+      "name": "BACKUP_PASSPHRASE",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": true,
+      "purpose": "Encrypts backups made by the cron container (deploy/docker-compose.yml).",
+      "example": ""
+    },
+    {
+      "name": "BACKUP_RCLONE_REMOTE",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "rclone remote the encrypted backups are copied to.",
+      "example": ""
+    },
+    {
+      "name": "BOSTA_API_KEY",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": true,
+      "purpose": "Bosta shipping API key used by n8n workflows.",
+      "example": ""
+    },
+    {
+      "name": "BOSTA_AUTO_CREATE",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "n8n: create Bosta shipments automatically when true.",
+      "example": ""
+    },
+    {
+      "name": "BOSTA_WEBHOOK_SECRET",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": true,
+      "purpose": "Verifies Bosta webhooks in n8n.",
+      "example": ""
+    },
+    {
+      "name": "CLOUDINARY_API_KEY",
+      "scope": "backend",
+      "kind": "required",
+      "secret": true,
+      "purpose": "Cloudinary API key.",
+      "example": "<key>",
+      "deployed": true
+    },
+    {
+      "name": "CLOUDINARY_API_SECRET",
+      "scope": "backend",
+      "kind": "required",
+      "secret": true,
+      "purpose": "Cloudinary API secret.",
+      "example": "<secret>",
+      "deployed": true
+    },
+    {
+      "name": "CLOUDINARY_CLOUD_NAME",
+      "scope": "backend",
+      "kind": "required",
+      "secret": false,
+      "purpose": "Cloudinary cloud name for image uploads.",
+      "example": "<cloud name>",
+      "deployed": true
+    },
+    {
+      "name": "CUSTOMER_REGISTRATION_ENABLED",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Customer account sign-up (POST /auth/register). Closed unless this is exactly \"true\": the shop launches as guest-only. Existing accounts can still log in.",
+      "example": "false"
+    },
+    {
+      "name": "DATABASE_URL",
+      "scope": "backend",
+      "kind": "required",
+      "secret": true,
+      "purpose": "PostgreSQL connection string used by Prisma (pooled URL in production).",
+      "example": "postgresql://user:password@host:5432/db?schema=public",
+      "deployed": true,
+      "consumerNote": "read by prisma/schema.prisma env()"
+    },
+    {
+      "name": "DIRECT_DATABASE_URL",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Direct (non-pooled) connection used by the Prisma CLI (migrate, read in prisma.config.ts).",
+      "example": "postgresql://user:password@host:5432/db?schema=public",
+      "deployed": true
+    },
+    {
+      "name": "DATABASE_POOL_MAX",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Max database connections per process (Prisma 7 pg driver). Default: connection_limit from DATABASE_URL, else 10.",
+      "example": "10"
+    },
+    {
+      "name": "DATABASE_CONNECT_TIMEOUT_MS",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Give up opening a database connection after this many ms. Default 5000.",
+      "example": "5000"
+    },
+    {
+      "name": "DATABASE_IDLE_TIMEOUT_MS",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Close a database connection unused for this many ms. Default 30000.",
+      "example": "30000"
+    },
+    {
+      "name": "DOMAIN",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Root domain; compose builds api./admin./n8n. hosts from it.",
+      "example": "example.com",
+      "deployed": true
+    },
+    {
+      "name": "EMAIL_FROM_ADDRESS",
+      "scope": "backend",
+      "kind": "required",
+      "secret": false,
+      "purpose": "Verified sender address.",
+      "example": "no-reply@example.com",
+      "deployed": true
+    },
+    {
+      "name": "EMAIL_PROVIDER_API_KEY",
+      "scope": "backend",
+      "kind": "required",
+      "secret": true,
+      "purpose": "Email provider (Resend) API key for password reset and transactional email.",
+      "example": "re_<key>",
+      "deployed": true
+    },
+    {
+      "name": "EMAIL_PROVIDER_API_URL",
+      "scope": "backend",
+      "kind": "feature",
+      "secret": false,
+      "purpose": "Email provider HTTP endpoint used by the customer email-send path (503 when unset).",
+      "example": "https://api.resend.com/emails"
+    },
+    {
+      "name": "FRAUD_BLOCKED_PHONES",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Comma-separated phone numbers that always score 100 in flag mode (digits compared). Empty by default.",
+      "example": ""
+    },
+    {
+      "name": "FRAUD_HIGH_COD_EGP",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Cash-on-delivery total (EGP) from a phone with no delivered order that counts as a risk signal (default 5000).",
+      "example": "5000"
+    },
+    {
+      "name": "FRAUD_MIN_SCORE",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Score at which an order is flagged in flag mode (default 50).",
+      "example": "50"
+    },
+    {
+      "name": "FRAUD_RULES_MODE",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Anti-fraud rules: off (default) does nothing; flag adds an internal note to suspicious new orders. Never blocks an order.",
+      "example": "off"
+    },
+    {
+      "name": "FRONTEND_URL",
+      "scope": "backend",
+      "kind": "required",
+      "secret": false,
+      "purpose": "Allowed storefront origin(s), comma separated (CORS).",
+      "example": "https://example.com",
+      "deployed": true
+    },
+    {
+      "name": "GOOGLE_SERVICE_ACCOUNT",
+      "scope": "backend",
+      "kind": "legacy",
+      "secret": true,
+      "purpose": "Older alias of GOOGLE_SERVICE_ACCOUNT_JSON (still read as a fallback).",
+      "example": ""
+    },
+    {
+      "name": "GOOGLE_SERVICE_ACCOUNT_JSON",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Google service-account JSON for the Sheets sync.",
+      "example": ""
+    },
+    {
+      "name": "GOOGLE_SHEET_ID",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Spreadsheet id for the Sheets sync.",
+      "example": ""
+    },
+    {
+      "name": "GUEST_COD_RESERVATION_MINUTES",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Minutes a guest (no account) cash-on-delivery order holds its stock, coupon use and confirmation messages before the expiry job releases it unless staff confirmed it (default 60; a whole number 1-10080, anything else falls back to 60).",
+      "example": "60"
+    },
+    {
+      "name": "GUEST_SESSION_SECRET",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": true,
+      "purpose": "Signs the store's guest session cookie (HMAC). At least 32 random characters, server side only (never NEXT_PUBLIC_). Required in production: the store answers 503 on every guest route without it (setup.sh and update.sh generate it). Once set, only signed ids are accepted. Generate: openssl rand -hex 32.",
+      "example": "",
+      "deployed": true
+    },
+    {
+      "name": "HEROKU",
+      "scope": "platform",
+      "kind": "platform",
+      "secret": false,
+      "purpose": "Set by the hosting platform; marks a cloud deployment (treated as non-local). Never set by hand.",
+      "example": ""
+    },
+    {
+      "name": "INTERNAL_CRON_SECRET",
+      "scope": "backend",
+      "kind": "required",
+      "secret": true,
+      "purpose": "Shared secret that authenticates /api/v1/internal/* cron calls.",
+      "example": "<openssl rand -hex 32>",
+      "deployed": true
+    },
+    {
+      "name": "JWT_EXPIRATION",
+      "scope": "backend",
+      "kind": "required",
+      "secret": false,
+      "purpose": "Access-token lifetime; capped at 1h in code.",
+      "example": "15m",
+      "deployed": true
+    },
+    {
+      "name": "JWT_SECRET",
+      "scope": "backend",
+      "kind": "required",
+      "secret": true,
+      "purpose": "Signs access tokens (min 32 chars).",
+      "example": "<openssl rand -base64 32>",
+      "deployed": true
+    },
+    {
+      "name": "META_APP_SECRET",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Verifies Meta/WhatsApp webhook signatures (X-Hub-Signature-256).",
+      "example": ""
+    },
+    {
+      "name": "META_CAPI_ACCESS_TOKEN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Meta Conversions API access token (set only in the host's secret store).",
+      "example": ""
+    },
+    {
+      "name": "META_CAPI_BASE_URL",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Meta Graph API base URL; leave unset in production (only tests point it at a local mock).",
+      "example": ""
+    },
+    {
+      "name": "META_CAPI_ENABLED",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Meta Conversions API (server-side Purchase). Off unless exactly true; also needs the pixel id and token.",
+      "example": "false"
+    },
+    {
+      "name": "META_CAPI_TEST_EVENT_CODE",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Meta Test Events code; while set, events show only in Events Manager Test Events. Empty in production.",
+      "example": ""
+    },
+    {
+      "name": "META_PAGE_ACCESS_TOKEN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Replies to Meta Messenger/Instagram conversations.",
+      "example": ""
+    },
+    {
+      "name": "META_PIXEL_ID",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Meta pixel (dataset) id that receives the server-side Purchase events.",
+      "example": ""
+    },
+    {
+      "name": "META_VERIFY_TOKEN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Meta webhook verify token (no built-in default).",
+      "example": ""
+    },
+    {
+      "name": "N8N_BLOCK_ENV_ACCESS_IN_NODE",
+      "scope": "deploy",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Set in docker-compose.yml on the n8n service only. false today because the workflows read secrets with $env; becomes true after they use n8n credentials (docs/DEPLOY_STAGING.md section 6).",
+      "example": "false",
+      "unused": "consumed by the n8n container, not by this repository's code"
+    },
+    {
+      "name": "N8N_DB_PASSWORD",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": true,
+      "purpose": "Password of the limited Postgres role \"n8n\" that owns only the n8n database (full stack). Created by deploy/postgres-init/01-n8n.sh; existing servers: deploy/n8n-db-role.sh.",
+      "example": "<openssl rand -hex 24>",
+      "deployed": true,
+      "exampleOk": true
+    },
+    {
+      "name": "N8N_ENCRYPTION_KEY",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": true,
+      "purpose": "n8n credentials encryption key.",
+      "example": "<generated by deploy/setup.sh>"
+    },
+    {
+      "name": "N8N_HOST",
+      "scope": "n8n",
+      "kind": "platform",
+      "secret": false,
+      "purpose": "Set by deploy compose for n8n; read by workflows via $env.",
+      "example": "n8n.example.com"
+    },
+    {
+      "name": "N8N_UI_ALLOWED_IPS",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Space separated IPs/CIDRs allowed to open the n8n editor on n8n.<domain>; empty = nobody (webhooks stay reachable).",
+      "example": "203.0.113.7",
+      "deployed": true,
+      "exampleOk": true
+    },
+    {
+      "name": "N8N_VERSION",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Exact tested n8n image tag (never latest); compose refuses to start when empty. See N8N_HARDENING.md.",
+      "example": "<tag>",
+      "deployed": true,
+      "exampleOk": true
+    },
+    {
+      "name": "NEON_API_KEY",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Lets /health report Neon backup status.",
+      "example": ""
+    },
+    {
+      "name": "NEON_PROJECT_ID",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Neon project id for the backup health check.",
+      "example": ""
+    },
+    {
+      "name": "NEXT_PUBLIC_SEND_UTM",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Build argument for the store image (UTM forwarding, default true).",
+      "example": "true"
+    },
+    {
+      "name": "NODE_ENV",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Environment mode. Anything other than development/test is treated as a real deployment and enforces the required variables.",
+      "example": "production",
+      "deployed": true
+    },
+    {
+      "name": "NODE_OPTIONS",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Node runtime flags set in deploy/docker-compose.lite.yml (memory cap for the small VPS).",
+      "example": "--max-old-space-size=512"
+    },
+    {
+      "name": "PAYMOB_API_KEY",
+      "scope": "backend",
+      "kind": "required",
+      "secret": true,
+      "purpose": "Paymob API secret key.",
+      "example": "<from Paymob dashboard>"
+    },
+    {
+      "name": "PAYMOB_CARD_PAYMENTS_ENABLED",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Card gate. Exactly the text true turns card checkout and confirmation on; any other value keeps them OFF. Must stay false until the sandbox check in PAYMOB_ORDER_ASSOCIATION.md passes.",
+      "example": "false"
+    },
+    {
+      "name": "PAYMOB_PARTIAL_REFUND_RECONCILE",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "NEW-5. Exactly the text true makes the payment reconciliation compare the refunded amount Paymob reports with the confirmed refunds recorded here (so a partial refund known to both sides is no longer a mismatch). Differences are only reported, never recorded automatically. UNCONFIRMED against the real provider: keep false until the Paymob sandbox check in docs/DAY_ONE_SERVER_CHECKLIST.md section 10 passes.",
+      "example": "false"
+    },
+    {
+      "name": "RETURN_AUTO_CLOSE_ON_REFUND",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "NEW-6. Exactly the text true closes an APPROVED return by itself when the refund made for it is CONFIRMED (also when a person resolves an unclear refund as refunded). Stock is not touched again. UNCONFIRMED against the real provider: keep false until the Paymob sandbox check in docs/DAY_ONE_SERVER_CHECKLIST.md section 10 passes.",
+      "example": "false"
+    },
+    {
+      "name": "PAYMOB_HMAC_SECRET",
+      "scope": "backend",
+      "kind": "required",
+      "secret": true,
+      "purpose": "Verifies Paymob webhook signatures.",
+      "example": "<from Paymob dashboard>"
+    },
+    {
+      "name": "PAYMOB_IFRAME_ID",
+      "scope": "backend",
+      "kind": "legacy",
+      "secret": false,
+      "purpose": "Asked by deploy/setup*.sh and kept in .env.example, but no code reads it.",
+      "example": "",
+      "unused": "asked by setup scripts only; no code reads it (cleanup candidate)"
+    },
+    {
+      "name": "PAYMOB_INTEGRATION_ID_CARD",
+      "scope": "backend",
+      "kind": "required",
+      "secret": false,
+      "purpose": "Paymob card integration id (no built-in default).",
+      "example": "<integration id>"
+    },
+    {
+      "name": "PAYMOB_PUBLIC_KEY",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Paymob public key for the checkout; derived from the API key when empty.",
+      "example": ""
+    },
+    {
+      "name": "PAYMOB_WEBHOOK_THROTTLE_LIMIT",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Per-minute, per-IP limit of the Paymob callback route (default 120; a positive whole number, anything else falls back to 120).",
+      "example": "120"
+    },
+    {
+      "name": "PORT",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "HTTP port (default 3000).",
+      "example": "3000",
+      "deployed": true
+    },
+    {
+      "name": "POSTGRES_DB",
+      "scope": "backend",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Postgres container database name (root docker-compose.yml).",
+      "example": "rive_backend"
+    },
+    {
+      "name": "POSTGRES_PASSWORD",
+      "scope": "backend",
+      "kind": "deploy",
+      "secret": true,
+      "purpose": "Postgres container password; also builds DATABASE_URL in deploy/docker-compose.yml.",
+      "example": "<generated by deploy/setup.sh>",
+      "deployed": true
+    },
+    {
+      "name": "POSTGRES_USER",
+      "scope": "backend",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Postgres container user (root docker-compose.yml).",
+      "example": "postgres"
+    },
+    {
+      "name": "PUBLIC_API_URL",
+      "scope": "backend",
+      "kind": "feature",
+      "secret": false,
+      "purpose": "Public origin of this API (Paymob webhooks). Required before enabling cards.",
+      "example": "https://api.example.com",
+      "deployed": true
+    },
+    {
+      "name": "PUBLIC_READ_THROTTLE_LIMIT",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Per-minute limit for public read routes (default 120).",
+      "example": "120"
+    },
+    {
+      "name": "RAILWAY_ENVIRONMENT",
+      "scope": "platform",
+      "kind": "platform",
+      "secret": false,
+      "purpose": "Set by Railway; marks a cloud deployment (treated as non-local). Never set by hand.",
+      "example": ""
+    },
+    {
+      "name": "RAILWAY_PROJECT_ID",
+      "scope": "platform",
+      "kind": "platform",
+      "secret": false,
+      "purpose": "Set by Railway; marks a cloud deployment (treated as non-local). Never set by hand.",
+      "example": ""
+    },
+    {
+      "name": "RAILWAY_SERVICE_ID",
+      "scope": "platform",
+      "kind": "platform",
+      "secret": false,
+      "purpose": "Set by Railway; marks a cloud deployment (treated as non-local). Never set by hand.",
+      "example": ""
+    },
+    {
+      "name": "RAILWAY_STATIC_URL",
+      "scope": "platform",
+      "kind": "platform",
+      "secret": false,
+      "purpose": "Set by Railway; marks a cloud deployment (treated as non-local). Never set by hand.",
+      "example": ""
+    },
+    {
+      "name": "RENDER",
+      "scope": "platform",
+      "kind": "platform",
+      "secret": false,
+      "purpose": "Set by the hosting platform; marks a cloud deployment (treated as non-local). Never set by hand.",
+      "example": ""
+    },
+    {
+      "name": "RIVE_AGENT_WEBHOOK_SECRET",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "HMAC secret shared with the n8n receiver (min 32 chars).",
+      "example": "<openssl rand -hex 32>",
+      "deployed": true
+    },
+    {
+      "name": "RIVE_API_URL",
+      "scope": "n8n",
+      "kind": "platform",
+      "secret": false,
+      "purpose": "Set by deploy compose for n8n: internal backend URL used by workflows.",
+      "example": "http://backend:3000"
+    },
+    {
+      "name": "RIVE_LOCAL_BUILD_CA",
+      "scope": "scripts",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Local stack only, behind a TLS-inspecting proxy: CA bundle file the image builds should trust.",
+      "example": "/path/to/ca-bundle.crt",
+      "unused": "read only by deploy/local-stack.sh and deploy/local-browser-check.mjs (local test tooling, not scanned)"
+    },
+    {
+      "name": "RIVE_LOCAL_BUILD_PROXY",
+      "scope": "scripts",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Local stack only: proxy URL the image builds should use.",
+      "example": "http://127.0.0.1:3128",
+      "unused": "read only by deploy/local-stack.sh and deploy/local-browser-check.mjs (local test tooling, not scanned)"
+    },
+    {
+      "name": "RIVE_LOCAL_DOMAIN",
+      "scope": "scripts",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Domain of the local full-stack test (deploy/local-stack.sh). Needs a registrable name such as rive.test.",
+      "example": "rive.test",
+      "unused": "read only by deploy/local-stack.sh and deploy/local-browser-check.mjs (local test tooling, not scanned)"
+    },
+    {
+      "name": "RUN_DATABASE_INTEGRATION_TESTS",
+      "scope": "backend",
+      "kind": "test-only",
+      "secret": false,
+      "purpose": "true runs the database integration test suites (needs an isolated local database).",
+      "example": "false",
+      "unused": "read only by spec files"
+    },
+    {
+      "name": "SEED_ADMIN_EMAIL",
+      "scope": "backend",
+      "kind": "required",
+      "secret": false,
+      "purpose": "Email of the first admin account created by seeding. No default: the owner chooses it (setup.sh asks; the setup-new-database workflow reads it from the production environment).",
+      "example": "owner@example.test",
+      "deployed": true
+    },
+    {
+      "name": "SEED_FORCE",
+      "scope": "scripts",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Lets the seed (prisma/seed-logic.ts) reseed a non-empty database.",
+      "example": ""
+    },
+    {
+      "name": "SEND_MODE",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "n8n send gate (P1-13); empty = sending is forbidden.",
+      "example": ""
+    },
+    {
+      "name": "SENTRY_DSN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Sentry error reporting; off when empty.",
+      "example": "https://<key>@o0.ingest.sentry.io/0"
+    },
+    {
+      "name": "SITE_DOMAIN",
+      "scope": "n8n",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Domain checked by the P4-07 site-health workflow; falls back to N8N_HOST without the n8n. prefix.",
+      "example": "example.com",
+      "notPassedByCompose": "the workflow falls back to N8N_HOST"
+    },
+    {
+      "name": "STORE_BUILD_USE_STUB_API",
+      "scope": "deploy",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Set to 1 only for the FIRST build of a server (no API exists yet to prerender the store from); setup.sh does this. Normal updates leave it unset.",
+      "example": "1"
+    },
+    {
+      "name": "STORE_REVALIDATE_SECRET",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Must equal the store's REVALIDATE_SECRET.",
+      "example": ""
+    },
+    {
+      "name": "STORE_REVALIDATE_URL",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Storefront revalidation endpoint called after admin edits; both URL and secret empty = pages refresh on their timer.",
+      "example": "http://store:3000/api/revalidate"
+    },
+    {
+      "name": "TELEGRAM_BOT_TOKEN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Owner notifications bot token; set together with TELEGRAM_OWNER_CHAT_ID.",
+      "example": "",
+      "deployed": true
+    },
+    {
+      "name": "TELEGRAM_OWNER_CHAT_ID",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Owner's numeric Telegram chat id.",
+      "example": "",
+      "deployed": true
+    },
+    {
+      "name": "TELEGRAM_WEBHOOK_BASE_URL",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Public base URL the Telegram webhook is registered to (when the backend is called through an internal host).",
+      "example": "https://api.example.com",
+      "deployed": true
+    },
+    {
+      "name": "THROTTLE_SKIP_INTERNAL",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "true exempts loopback/internal callers (the store rendering server-side) from rate limits.",
+      "example": "true",
+      "deployed": true
+    },
+    {
+      "name": "TRUST_PROXY_HOPS",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "How many reverse proxies stand in front of the API; the rate limiter uses the address this gives. 1 = Caddy (default), 2 = Cloudflare + Caddy, 0 = none. Must be a whole number 0-10 or the app refuses to start; the API port must be reachable only through the proxy.",
+      "example": "1",
+      "deployed": true
+    },
+    {
+      "name": "GUEST_TRUST_PROXY_HOPS",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Store gateway only: how many reverse proxies stand in front of the store, used to find the visitor address for the guest rate limits. 1 = Caddy (default), 2 = Cloudflare + Caddy. Keep it equal to TRUST_PROXY_HOPS.",
+      "example": "1",
+      "deployed": true
+    },
+    {
+      "name": "VISIT_COUNTER_ENABLED",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Store only: turns the anonymous visit counter on (true) or off (false, default). It counts only visitors who pressed agree in the consent banner and shows the banner (with its own wording) even when there is no Meta Pixel. Keep false until the privacy text (docs/PRIVACY_AND_RETENTION.md section 7) has been read by the owner's lawyer.",
+      "example": "false",
+      "deployed": true
+    },
+    {
+      "name": "TURNSTILE_PROTECT_LOGIN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "true also protects staff sign-in (needs the dashboard widget).",
+      "example": ""
+    },
+    {
+      "name": "TURNSTILE_SECRET",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Cloudflare Turnstile secret; bot check is off while empty. setup.sh / setup-lite.sh ask for it (optional); the store needs the matching site key.",
+      "example": ""
+    },
+    {
+      "name": "TWO_FACTOR_ENCRYPTION_KEY",
+      "scope": "backend",
+      "kind": "feature",
+      "secret": true,
+      "purpose": "AES-256-GCM key for TOTP secrets at rest (32 bytes, base64 or hex). Also protects generated Web Push keys.",
+      "example": "<openssl rand -hex 32>",
+      "deployed": true
+    },
+    {
+      "name": "VERCEL",
+      "scope": "platform",
+      "kind": "platform",
+      "secret": false,
+      "purpose": "Set by Vercel; src/main.ts skips app.listen() on it. Never set by hand.",
+      "example": ""
+    },
+    {
+      "name": "WEB_PUSH_PRIVATE_KEY",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "VAPID private key (bring-your-own only).",
+      "example": ""
+    },
+    {
+      "name": "WEB_PUSH_PUBLIC_KEY",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "VAPID public key; leave empty to let the backend generate and store a pair.",
+      "example": ""
+    },
+    {
+      "name": "WEB_PUSH_SUBJECT",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "mailto: or https URL identifying the push sender (default FRONTEND_URL).",
+      "example": "mailto:owner@example.com"
+    },
+    {
+      "name": "WHATSAPP_ACCESS_TOKEN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "WhatsApp Cloud API token. WHATSAPP_TOKEN is the older alias.",
+      "example": ""
+    },
+    {
+      "name": "WHATSAPP_PHONE_NUMBER_ID",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "WhatsApp Cloud API phone number id.",
+      "example": ""
+    },
+    {
+      "name": "WHATSAPP_TEMPLATE_LANGUAGE",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Template language code (default ar).",
+      "example": "ar"
+    },
+    {
+      "name": "WHATSAPP_TEMPLATE_ORDER_CREATED",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Approved template name for order-created messages (outbox is not activated).",
+      "example": ""
+    },
+    {
+      "name": "WHATSAPP_TEMPLATE_PAYMENT_VERIFIED",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": false,
+      "purpose": "Approved template name for payment-verified messages.",
+      "example": ""
+    },
+    {
+      "name": "WHATSAPP_TOKEN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "Legacy alias of WHATSAPP_ACCESS_TOKEN (still read as a fallback).",
+      "example": ""
+    },
+    {
+      "name": "WHATSAPP_VERIFY_TOKEN",
+      "scope": "backend",
+      "kind": "optional",
+      "secret": true,
+      "purpose": "WhatsApp webhook verify token (no built-in default).",
+      "example": ""
+    },
+    {
+      "name": "BOSTA_API_BASE",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Bosta API base URL written into the n8n gateway workflow at import (default https://app.bosta.co/api/v2); only changed to point at a mock.",
+      "example": ""
+    },
+    {
+      "name": "ANTHROPIC_API_URL",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Anthropic messages URL written into the n8n P3-01 workflow at import (default https://api.anthropic.com/v1/messages); only changed to point at a mock.",
+      "example": ""
+    }
+  ]
+}

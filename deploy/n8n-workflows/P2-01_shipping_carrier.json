@@ -1,0 +1,104 @@
+{
+  "name": "P2-01 | إنشاء شحنة Bosta",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "f2fcf21a-5097-484c-b367-79fa2505201a",
+      "name": "كل 5 دقايق",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// P2-01: إنشاء شحنة Bosta تلقائيًا لكل طلب \"جاهز للشحن\" (PROCESSING) مالوش رقم تتبع.\n// مقفول لحد ما BOSTA_AUTO_CREATE=true في .env على السيرفر. المفتاح BOSTA_API_KEY من .env برضه.\n// الأمان: كل طلب بيتعمله شحنة مرة واحدة (بنفتكر الرقم في ذاكرة الـ workflow لو تسجيله على الموقع فشل)، وحد أقصى 10 شحنات في الجولة،\n// وأي عنوان مش لاقيله مدينة في Bosta بيتحوّل لتنبيه بدل ما نبعت شحنة غلط.\nconst MAX_PER_RUN = 10;\nconst alert = (code, ref, text) => ({ json: { alert_source: 'P2-01', alert_code: code, alert_ref: String(ref), text } });\nlet enabled = false, key = '';\ntry { enabled = String($env.BOSTA_AUTO_CREATE || '') === 'true'; key = $env.BOSTA_CONFIGURED ? 'configured' : ''; } catch (e) { enabled = false; }\nif (!enabled) return [];\nif (!key) return [alert('BOSTA_NOT_CONFIGURED', 'bosta', '🟡 تشغيل الشحن التلقائي مفتوح بس مفيش BOSTA_API_KEY في .env.')];\nconst bosta = (method, path, body) => __gw('bosta', method, path, { body });\nconst rive = (method, path, headers, body) => __gw('rive', method, path, { headers, body });\nconst norm = s => String(s || '').toLowerCase().replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\\s+/g, ' ').trim();\nconst phoneOf = p => { const d = String(p || '').replace(/\\D/g, ''); return d.length >= 10 ? '0' + d.slice(-10) : ''; };\nconst sd = $getWorkflowStaticData('global');\nsd.created = sd.created || {};\nsd.fails = sd.fails || {};   // عدد مرات فشل إنشاء شحنة كل طلب. بعد 3 بنوقف المحاولة (اعملي الشحنة بإيدك).\nconst out = [];\nconst list = await rive('GET', '/orders?status=PROCESSING&limit=50');\nif (list.statusCode !== 200 || !Array.isArray(list.body && list.body.data)) return [alert('BOSTA_READ_FAILED', 'orders', `🟡 ماقدرتش أقرا الطلبات من الموقع (${list.statusCode}).`)];\nconst todo = list.body.data.filter(o => o && !o.tracking_number && !o.carrier).slice(0, MAX_PER_RUN);\nif (!todo.length) return [];\nconst cityRes = await bosta('GET', '/cities');\nconst cities = cityRes.statusCode === 200 && cityRes.body && cityRes.body.data && Array.isArray(cityRes.body.data.list) ? cityRes.body.data.list : null;\nif (!cities) return [alert('BOSTA_READ_FAILED', 'cities', `🟡 ماقدرتش أقرا مدن Bosta (${cityRes.statusCode}). مفيش شحنات اتعملت.`)];\nconst cityOf = g => { const n = norm(g); if (!n) return null; return cities.find(c => c.dropOffAvailability !== false && [c.nameAr, c.alias, c.name].some(x => norm(x) === n)) || null; };\nfor (const o of todo) {\n  const ref = o.order_number;\n  let tracking = sd.created[ref];\n  if (!tracking && (sd.fails[ref] || 0) >= 3) continue;\n  if (!tracking) {\n    sd.fails[ref] = (sd.fails[ref] || 0) + 1;\n    const city = cityOf(o.address && (o.address.governorate || o.address.city));\n    if (!city) { out.push(alert('BOSTA_CITY_NOT_MATCHED', ref, `🟡 الطلب ${ref}: المحافظة \"${(o.address && o.address.governorate) || '-'}\" مالقيتهاش في مدن Bosta. اعملي الشحنة بإيدك.`)); continue; }\n    const phone = phoneOf(o.phone);\n    const line1 = o.address && o.address.line1;\n    if (!phone || !line1) { out.push(alert('BOSTA_CREATE_FAILED', ref, `🟡 الطلب ${ref}: ${!phone ? 'رقم التليفون ناقص' : 'العنوان ناقص'}. اعملي الشحنة بإيدك.`)); continue; }\n    const parts = String(o.customer_name || '').trim().split(/\\s+/).filter(Boolean);\n    const cod = o.payment_method === 'COD' ? Math.round(Number(o.total_piasters || 0)) / 100 : 0;\n    const items = Array.isArray(o.lines) ? o.lines.reduce((s, l) => s + (Number(l.qty || l.quantity) || 1), 0) : 1;\n    const payload = { type: 10, cod, businessReference: ref, notes: 'RIVÉ ' + ref,\n      receiver: { firstName: parts[0] || 'عميلة', lastName: parts.slice(1).join(' ') || '-', phone },\n      dropOffAddress: { city: city.code, firstLine: String(line1).slice(0, 250) },\n      specs: { packageDetails: { itemsCount: items || 1, description: 'ملابس' } } };\n    const r = await bosta('POST', '/deliveries?apiVersion=1', payload);\n    tracking = r.body && r.body.data && r.body.data.trackingNumber;\n    if (!(r.statusCode >= 200 && r.statusCode < 300) || !tracking) {\n      const msg = String((r.body && (r.body.message || r.body.error)) || r.statusCode).slice(0, 200);\n      out.push(alert('BOSTA_CREATE_FAILED', ref, `🟡 Bosta رفضت شحنة الطلب ${ref}: ${msg}. اعملي الشحنة بإيدك أو صحّحي بيانات الطلب.`));\n      continue;\n    }\n    sd.created[ref] = String(tracking);\n    delete sd.fails[ref];\n    tracking = String(tracking);\n  }\n  const rec = await rive('POST', `/orders/${encodeURIComponent(ref)}/shipment`, { 'Idempotency-Key': 'ship-' + ref }, { carrier: 'bosta', tracking_number: tracking });\n  if (rec.statusCode === 200) {\n    delete sd.created[ref];\n    out.push(alert('BOSTA_SHIPMENT_CREATED', ref, `🟢 شحنة Bosta اتعملت للطلب ${ref}، رقم التتبع ${tracking}.`));\n  } else {\n    out.push(alert('BOSTA_RECORD_FAILED', ref, `🔴 شحنة Bosta اتعملت للطلب ${ref} (رقم التتبع ${tracking}) بس ماقدرتش أسجّله على الموقع (${rec.statusCode}). سجّليه بإيدك. ماهعملش شحنة تانية.`));\n  }\n}\nreturn out;\n"
+      },
+      "id": "66a382d5-efb1-4145-8617-e46489ad0178",
+      "name": "إنشاء شحنات Bosta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "94e397db-bd97-4eb3-805a-52debd0fb254",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P2-01 | إنشاء شحنة Bosta تلقائيًا\nكل 5 دقايق: الطلبات الجاهزة للشحن (PROCESSING) اللي مالهاش رقم تتبع بتتعمل لها شحنة في Bosta (COD بمبلغ الطلب، والمدفوع أونلاين بصفر)، ورقم التتبع بيتسجّل على الطلب.\n**مقفول لحد ما BOSTA_AUTO_CREATE=true في .env.** المفتاح BOSTA_API_KEY من .env.\nأمان: شحنة واحدة لكل طلب (حتى لو التسجيل فشل)، حد أقصى 10 في الجولة، 3 محاولات بس لكل طلب، وأي عنوان مش مطابق لمدينة Bosta بيتحوّل لتنبيه 🟡 بدل شحنة غلط.\nالتنبيهات: 🟢 BOSTA_SHIPMENT_CREATED | 🟡 BOSTA_CITY_NOT_MATCHED / BOSTA_CREATE_FAILED | 🔴 BOSTA_RECORD_FAILED.\nلازم Published.",
+        "height": 360,
+        "width": 620
+      },
+      "id": "f0aff626-a0a9-4ebf-b141-21cae9f8e2f6",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "كل 5 دقايق": {
+      "main": [
+        [
+          {
+            "node": "إنشاء شحنات Bosta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إنشاء شحنات Bosta": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp201"
+}

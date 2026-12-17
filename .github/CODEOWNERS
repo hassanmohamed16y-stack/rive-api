@@ -1,0 +1,3 @@
+# Every change needs the owner's review once branch protection "Require review from Code Owners" is on (see docs/GITHUB_SECURITY_SETUP.md in rive-api).
+* @hassanmohamed16y-stack
+/.github/ @hassanmohamed16y-stack

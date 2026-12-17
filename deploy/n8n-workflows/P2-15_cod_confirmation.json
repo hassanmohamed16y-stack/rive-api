@@ -1,0 +1,239 @@
+{
+  "name": "P2-15 | تأكيد طلبات COD",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "63bbc870-b8b1-4904-bb6c-03214a6fec5e",
+      "name": "كل نص ساعة",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// RIV-REV-041: the orders feed is paged (next_cursor). Read EVERY pending order, not only the first 200.\n// A failed page throws, so the execution is shown as failed in n8n (same as the HTTP node it replaces) - never a silent partial list.\nconst path = '/orders';\nconst data = []; let cursor;\nfor (let page = 0; page < 40; page++) {\n  const qs = { status: 'PENDING', limit: 200 };\n  if (cursor) qs.cursor = cursor;\n  const res = await __gwOk(path, qs, 30000);\n  if (!res || !Array.isArray(res.data)) throw new Error('agent orders feed returned an unreadable answer');\n  data.push(...res.data);\n  if (!res.has_more || !res.next_cursor) return [{ json: { data } }];\n  cursor = res.next_cursor;\n}\nthrow new Error('agent orders feed did not finish within 40 pages');"
+      },
+      "id": "7423187d-26b8-4b45-b63c-634302947d9b",
+      "name": "قراءة الطلبات المستنية (الباك إند)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// طلبات COD مستنية تأكيدك (وضع OWNER_CALL، من غير واتساب).\n// بعد CALL_AFTER_HOURS ساعة 🟡 \"كلمي العميلة\" (مرة لكل طلب). بعد CANCEL_AFTER_HOURS ساعة من الطلب من غير تأكيد: إلغاء تلقائي (فك الحجز بيتعمل من الباك إند) + 🔴 تنبيه. (قرارك: 24 ساعة، موافقة 2026-11-03)\n// أمان: الطلبات الأقدم من MAX_AGE_HOURS مابتتلمسش، ولو المرشحين للإلغاء أكتر من MAX_CANCELS_PER_RUN ولا واحد بيتلغي وبيجيلك 🔴 واحد (شكل مش طبيعي).\n// التأكيد بيتم من لوحة الأدمن (الطلب بيتحول CONFIRMED فمابيتلغيش).\nconst CALL_AFTER_HOURS = 2, CANCEL_AFTER_HOURS = 24, MAX_AGE_HOURS = 168, MAX_CANCELS_PER_RUN = 5;\nconst res = $input.first() ? $input.first().json : {};\nconst orders = Array.isArray(res.data) ? res.data : [];\nconst now = Date.now();\nconst calls = [], cancels = [];\nconst label = (o) => `${o.order_number}`;   // رقم الطلب بس: من غير اسم العميلة ولا الإجمالي ولا التليفون (بيانات شخصية). التفاصيل في لوحة الأدمن.\nfor (const o of orders) {\n  if (o.payment_method !== 'COD' || o.status !== 'AWAITING_CONFIRMATION') continue;\n  const created = new Date(o.created_at).getTime();\n  if (!Number.isFinite(created)) continue;\n  const hours = Math.floor((now - created) / 3600000);\n  if (hours > MAX_AGE_HOURS || hours < CALL_AFTER_HOURS) continue;\n  if (hours >= CANCEL_AFTER_HOURS) cancels.push({ o, hours });\n  else calls.push({ json: { kind: 'ALERT', alert_source: 'P2-15', alert_code: 'COD_CALL_CUSTOMER', alert_ref: o.order_number, text: `🟡 كلمي العميلة وأكّدي الطلب: ${label(o)} (من ${hours} ساعة). لو ماتأكدش بعد ${CANCEL_AFTER_HOURS} ساعة هيتلغي تلقائي.` } });\n}\nif (cancels.length > MAX_CANCELS_PER_RUN) {\n  return [...calls, { json: { kind: 'ALERT', alert_source: 'P2-15', alert_code: 'COD_CONFIRM_OVERDUE', alert_ref: 'mass', text: `🔴 ${cancels.length} طلب COD عدّى ${CANCEL_AFTER_HOURS} ساعة من غير تأكيد (أكتر من الحد ${MAX_CANCELS_PER_RUN}). ماتلغاش حاجة تلقائي. راجعيهم من لوحة الأدمن.` } }];\n}\nreturn [...calls, ...cancels.map(({ o, hours }) => ({ json: { kind: 'CANCEL', order_id: o.order_id, order_number: o.order_number, hours, label: label(o) } }))];"
+      },
+      "id": "adf69e0c-fd05-4388-8ca3-24258fc7a970",
+      "name": "فحص طلبات COD",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "74b5c199-de51-48a4-a7ab-c5e7db0d6816",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P2-15 | تأكيد طلبات COD (وضع: تنبيه ليكي تتصلي + إلغاء تلقائي)\nكل نص ساعة بيقرا الطلبات الـ PENDING من الباك إند. طلب COD مستني تأكيد: بعد ساعتين 🟡 COD_CALL_CUSTOMER (مرة لكل طلب). بعد 24 ساعة من غير تأكيد: بيتلغى تلقائي (الباك إند بيفك المخزون) + 🔴 COD_CONFIRM_TIMEOUT_CANCELLED.\nالتأكيد من لوحة الأدمن (الطلب بيبقى CONFIRMED فمابيتلغيش).\nأمان: طلبات أقدم من 7 أيام مابتتلمسش، وأكتر من 5 إلغاءات في مرة = ولا واحد بيتلغى + 🔴 تنبيه.\nمؤجّل: رسالة واتساب للعميلة (بعد ما واتساب يتفعل).\nلازم Published.",
+        "height": 340,
+        "width": 560
+      },
+      "id": "064196d4-7369-4a9b-9c87-e9782137d0d6",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'CANCEL' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "dba4b264-7a6f-4a49-b3f6-75e9d2198808",
+      "name": "إلغاء؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.RIVE_API_URL }}/api/v1/agent/orders/{{ $json.order_id }}/status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'cod-timeout-' + $json.order_number }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ to: 'CANCELLED', reason: 'إلغاء تلقائي: طلب COD ما اتأكدش خلال 24 ساعة' }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "74d15c1e-2db4-4b41-93b5-7ca120fbfff8",
+      "name": "إلغاء الطلب (الباك إند)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        120
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivAgentTok1",
+          "name": "Rive agent token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// نتيجة محاولة الإلغاء لكل طلب: نجح = 🔴 COD_CONFIRM_TIMEOUT_CANCELLED، فشل = 🔴 COD_CONFIRM_OVERDUE (الطلب لسه مستني).\nconst src = $('فحص طلبات COD').all().filter(i => i.json.kind === 'CANCEL');\nreturn $input.all().map((r, i) => {\n  const s = (src[i] || { json: {} }).json;\n  const ok = r.json && !r.json.error && (r.json.status === 'CANCELLED' || r.json.backend_status === 'CANCELLED');\n  return { json: ok\n    ? { alert_source: 'P2-15', alert_code: 'COD_CONFIRM_TIMEOUT_CANCELLED', alert_ref: s.order_number, text: `🔴 اتلغى تلقائي (مفيش تأكيد بعد ${s.hours} ساعة): ${s.label}. المخزون اتفك.` }\n    : { alert_source: 'P2-15', alert_code: 'COD_CONFIRM_OVERDUE', alert_ref: s.order_number, text: `🔴 حاولت ألغي ${s.label} (${s.hours} ساعة من غير تأكيد) وماقدرتش. راجعيه من لوحة الأدمن.` } };\n});"
+      },
+      "id": "9fa906ec-6732-4040-90b9-9f8051b1387f",
+      "name": "نتيجة الإلغاء",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "كل نص ساعة": {
+      "main": [
+        [
+          {
+            "node": "قراءة الطلبات المستنية (الباك إند)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة الطلبات المستنية (الباك إند)": {
+      "main": [
+        [
+          {
+            "node": "فحص طلبات COD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص طلبات COD": {
+      "main": [
+        [
+          {
+            "node": "إلغاء؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إلغاء؟": {
+      "main": [
+        [
+          {
+            "node": "إلغاء الطلب (الباك إند)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إلغاء الطلب (الباك إند)": {
+      "main": [
+        [
+          {
+            "node": "نتيجة الإلغاء",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "نتيجة الإلغاء": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp215"
+}

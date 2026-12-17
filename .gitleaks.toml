@@ -1,0 +1,40 @@
+# RIVE gitleaks config (strict policy).
+# The default rules plus project rules (database URL with password, Cloudinary, Telegram, Meta, full JWT, 64-hex secret).
+# NO allowlist lives in this file: not by path, not by rule. A triaged false positive is recorded ONLY in .gitleaksignore,
+# by fingerprint (one finding = one line), with a comment that gives the reason. A new finding must be triaged by a person.
+# Verify: gitleaks detect --log-opts="--all" --redact -c .gitleaks.toml   (CI: .github/workflows/gitleaks.yml)
+title = "rive gitleaks"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "rive-db-url-with-password"
+description = "Database URL with an inline password"
+regex = '''postgres(?:ql)?://[^:/\s"'`]+:[^@\s"'`$<{][^@\s"'`]{5,}@[a-z0-9.-]+'''
+
+[[rules]]
+id = "rive-cloudinary-url"
+description = "Cloudinary URL with API secret"
+regex = '''cloudinary://\d+:[A-Za-z0-9_-]{10,}@'''
+
+[[rules]]
+id = "rive-telegram-bot-token"
+description = "Telegram bot token"
+regex = '''\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b'''
+
+[[rules]]
+id = "rive-meta-token"
+description = "Meta access token"
+regex = '''\bEAA[A-Za-z0-9]{60,}\b'''
+
+[[rules]]
+id = "rive-jwt-full"
+description = "A complete JWT (header.payload.signature)"
+regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,}'''
+
+[[rules]]
+id = "rive-hex64-secret"
+description = "64-hex value assigned to a secret/key/token/hmac name"
+regex = '''(?i)(secret|key|token|hmac)[A-Za-z_]*["']?\s*[:=]\s*["']?[a-f0-9]{64}\b'''
+

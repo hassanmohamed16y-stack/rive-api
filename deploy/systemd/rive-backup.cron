@@ -1,0 +1,6 @@
+# Alternative to the systemd timers (use ONE of the two). Install: cp deploy/systemd/rive-backup.cron /etc/cron.d/rive-backup
+# The daily dump itself runs in the `backup` container (03:30). These two lines only check it.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+15 6 * * *  root  RIVE_DEPLOY_DIR=/opt/rive/rive-backend/deploy /opt/rive/rive-backend/deploy/backup-verify.sh >> /var/log/rive-backup-verify.log 2>&1
+30 4 * * 0  root  RIVE_DEPLOY_DIR=/opt/rive/rive-backend/deploy /opt/rive/rive-backend/deploy/restore-drill.sh >> /var/log/rive-restore-drill.log 2>&1

@@ -1,0 +1,10 @@
+# NOT installed by anything in this repository. Copy to /etc/systemd/system/ only when you decide to turn monitoring on (docs/MONITORING.md).
+[Unit]
+Description=RIVE host watchdog (one run)
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/rive/host-watch.env
+ExecStart=/bin/sh /opt/rive/rive-backend/deploy/monitoring/host-watch.sh
+# exit 1/2 mean "something to look at", not a broken unit
+SuccessExitStatus=1 2

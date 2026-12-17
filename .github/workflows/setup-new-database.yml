@@ -1,0 +1,85 @@
+# Builds a brand-new, empty production database (Neon): applies all Prisma
+# migrations, then seeds only the essentials (permissions, roles, the first
+# admin, site settings with the store closed, message templates, empty pages).
+# No products or demo data. Runs only by hand from the Actions tab.
+#
+# Needs two secrets in Settings → Secrets and variables → Actions:
+#   PRODUCTION_DATABASE_URL   direct (non-pooled) Neon URL
+#   ADMIN_INITIAL_PASSWORD    the password of the first admin (min 12 chars)
+#   SEED_ADMIN_EMAIL          the first admin's email (a secret of the environment; there is no default)
+# Neither value is ever printed in the logs.
+name: Setup new database
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'اكتب setup للتأكيد'
+        required: true
+
+# Least privilege: nothing here writes to the repository (SUPPLY-01).
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    if: ${{ github.event.inputs.confirm == 'setup' }}
+    runs-on: ubuntu-latest
+    # Protected GitHub Environment (P2b-S3-004): add required reviewers under Settings -> Environments -> production.
+    environment: production
+    steps:
+      - name: Check the secrets are set
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          ADMIN_INITIAL_PASSWORD: ${{ secrets.ADMIN_INITIAL_PASSWORD }}
+          SEED_ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
+        run: |
+          if [ -z "$SEED_ADMIN_EMAIL" ]; then
+            echo "SEED_ADMIN_EMAIL secret is missing" >&2
+            exit 1
+          fi
+          if [ -z "$DATABASE_URL" ]; then
+            echo "PRODUCTION_DATABASE_URL secret is missing" >&2
+            exit 1
+          fi
+          if [ -z "$ADMIN_INITIAL_PASSWORD" ]; then
+            echo "ADMIN_INITIAL_PASSWORD secret is missing" >&2
+            exit 1
+          fi
+          if [ "${#ADMIN_INITIAL_PASSWORD}" -lt 12 ]; then
+            echo "ADMIN_INITIAL_PASSWORD must be at least 12 characters" >&2
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        # No secret in the environment here and no install scripts (P2b-S3-004).
+        run: npm ci --ignore-scripts
+
+      - name: Generate the Prisma client
+        run: npx prisma generate
+
+      - name: Apply all migrations
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          DIRECT_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: npx prisma migrate deploy
+
+      - name: Seed essentials (first run only)
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          DIRECT_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          ADMIN_INITIAL_PASSWORD: ${{ secrets.ADMIN_INITIAL_PASSWORD }}
+          SEED_ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
+        run: npm run seed
+
+      - name: Summary
+        run: echo "Database is ready. Log in at the admin with the SEED_ADMIN_EMAIL address and the password you saved."

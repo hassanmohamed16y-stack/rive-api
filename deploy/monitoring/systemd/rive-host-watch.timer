@@ -1,0 +1,11 @@
+# NOT enabled by anything in this repository.
+[Unit]
+Description=Run the RIVE host watchdog every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

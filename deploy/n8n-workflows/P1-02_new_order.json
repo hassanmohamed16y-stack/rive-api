@@ -1,0 +1,227 @@
+{
+  "name": "P1-02 | طلب جديد",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "e9c1ec7a-baab-4804-9fb2-565d59ee5da5",
+      "name": "مدخل من P1-01",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "notes": "الحدث الحقيقي بيوصل هنا من خطوة التوجيه في P1-01.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "91463297-3e56-46d8-b5a9-0ad70ad1d034",
+      "name": "تشغيل يدوي (تجريبي)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ],
+      "notes": "للتجربة بس.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// للتجربة اليدوية بس (زرار Execute). الحدث الحقيقي بيدخل من P1-01.\n// شكله زي الحدث الحقيقي بالظبط. الأرقام هنا للتجربة وبس.\nreturn [{ json: {\"body\":{\"event_id\":\"evt-1\",\"type\":\"order.created\",\"version\":1,\"occurred_at\":\"2026-10-31T13:00:00Z\",\"source\":\"backend\",\"test\":false,\"data\":{\"order\":{\"order_id\":\"o1\",\"order_number\":\"RIV-1001\",\"status\":\"AWAITING_CONFIRMATION\",\"backend_status\":\"PENDING\",\"customer_id\":null,\"phone\":\"01012345678\",\"channel\":\"website\",\"payment_method\":\"COD\",\"total_piasters\":26000},\"lines\":[{\"sku\":\"S-1\",\"name\":\"X\",\"size\":\"M\",\"color\":\"#000\",\"qty\":2,\"unit_price_piasters\":10000,\"line_total_piasters\":20000}],\"address\":{\"governorate\":\"Cairo\",\"city\":\"Cairo\",\"line1\":\"st 1\",\"country\":\"EG\",\"zip\":null},\"customer_name\":\"A\",\"subtotal_piasters\":20000,\"discount_piasters\":0,\"shipping_piasters\":5000,\"cod_fee_piasters\":1000,\"coupon_code\":null,\"is_gift\":false,\"utm\":null,\"customer_note\":null}}} }];"
+      },
+      "id": "d6873bd1-2505-490e-87ad-ac5189b3955d",
+      "name": "حدث تجريبي (يدوي فقط)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        500
+      ],
+      "notes": "بيانات تجريبية بشكل الحدث الحقيقي. مش بتتستخدم في الشغل الحقيقي.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// يحوّل حدث order.created الحقيقي (EVENTS_CONTRACT v1) لسجل طلب مرتّب.\n// من غير أي بيانات ثابتة: كل حاجة من الحدث نفسه. الباك إند هو اللي حسب الأسعار وتحقق من الطلب.\nfunction normalizePhone(raw) {\n  if (raw === undefined || raw === null) return null;\n  let d = String(raw).replace(/[\\s\\-().]/g, '');\n  d = d.replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660));\n  if (d.startsWith('+')) d = d.slice(1);\n  if (d.startsWith('0020')) d = d.slice(4);\n  else if (d.startsWith('20') && d.length === 12) d = d.slice(2);\n  else if (d.startsWith('0') && d.length === 11) d = d.slice(1);\n  return /^1[0125]\\d{8}$/.test(d) ? '+20' + d : null;\n}\nconst egp = (p) => (Number.isFinite(Number(p)) ? Math.round(Number(p)) / 100 : null);\nreturn $input.all().map(i => {\n  const ev = i.json.body || {};\n  const data = ev.data || {};\n  const o = data.order || {};\n  const base = { event_id: ev.event_id || null, is_test: ev.test === true };\n  if (ev.type !== 'order.created' || !o.order_id || !o.order_number) {\n    return { json: { ...base, status: 'INVALID_EVENT', reason: 'مش حدث طلب جديد سليم' } };\n  }\n  const lines = (Array.isArray(data.lines) ? data.lines : []).map(l => ({\n    sku: l.sku || null, name: l.name || null, size: l.size || null, color: l.color || null,\n    qty: Number(l.qty) || 0, unit_price: egp(l.unit_price_piasters), line_total: egp(l.line_total_piasters),\n  }));\n  const phone = normalizePhone(o.phone);\n  const pm = String(o.payment_method || '').toUpperCase();\n  const payment = ['COD', 'INSTAPAY', 'VODAFONE_CASH'].includes(pm) ? pm : 'CARD';\n  const total = egp(o.total_piasters);\n  const calc = egp(data.subtotal_piasters) - egp(data.discount_piasters) + egp(data.shipping_piasters) + egp(data.cod_fee_piasters);\n  return { json: {\n    ...base,\n    status: 'NEW_ORDER',\n    order_id: o.order_id,\n    order_number: o.order_number,\n    channel: o.channel || 'website',\n    payment_method: payment,\n    order_state: payment === 'COD' ? 'AWAITING_CONFIRMATION' : 'AWAITING_PAYMENT',\n    customer_name: data.customer_name || null,\n    phone_norm: phone,\n    phone_ok: phone !== null,\n    governorate: (data.address && data.address.governorate) || null,\n    address_line: (data.address && data.address.line1) || null,\n    lines,\n    items_count: lines.reduce((s, l) => s + l.qty, 0),\n    subtotal: egp(data.subtotal_piasters),\n    discount: egp(data.discount_piasters),\n    shipping: egp(data.shipping_piasters),\n    cod_fee: egp(data.cod_fee_piasters),\n    total,\n    total_matches: total !== null && Number.isFinite(calc) ? Math.abs(calc - total) < 0.005 : null,\n    coupon_code: data.coupon_code || null,\n    utm: data.utm || null,\n    customer_note: data.customer_note || null,\n    occurred_at: ev.occurred_at || null,\n  } };\n});\n"
+      },
+      "id": "29f70632-24e7-4c6a-afbd-a104d706248b",
+      "name": "ترتيب بيانات الطلب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "notes": "بيحوّل حدث order.created لسجل طلب: رقم موحد، جنيه بدل قرش، الأصناف، حالة الطلب.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "value2": "NEW_ORDER"
+            }
+          ]
+        }
+      },
+      "id": "78472b3d-7767-46dc-8b5b-bde841dce5c6",
+      "name": "طلب سليم؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "445b9184-8431-4a1a-8ee7-14a448b7633d",
+      "name": "حدث غير سليم (متسجّل في التنفيذ)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        500
+      ],
+      "notes": "مش حدث طلب سليم. بيتسجل في سجل التنفيذات وخلاص.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp104",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "685917ea-ecd7-4e98-8a96-41491c17317a",
+      "name": "تسليم لـ P1-04 (سجل الطلبات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P1-02 | طلب جديد\nيستقبل حدث order.created من P1-01 ويرتّب بياناته في سجل واحد.\n\n**من غير تحقق من السعر ولا الرقم:** الباك إند عملهم وقت الطلب.\n**من غير رسايل:** تنبيه الأوردر بيجي من الباك إند على تليجرام (رسالة واحدة).\n\n**بعد كده:** بيسلّم السجل لـ P1-04 اللي بيسجّله في جدول الطلبات.",
+        "height": 260,
+        "width": 520
+      },
+      "id": "3410f16c-ba2a-4c3d-8201-0ae296cb2e23",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp111",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "6f10a567-7516-4e5f-825f-fd25b8fd0928",
+      "name": "تسليم لـ P1-11 (فحص العنوان والقائمة السوداء)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "مدخل من P1-01": {
+      "main": [
+        [
+          {
+            "node": "ترتيب بيانات الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تشغيل يدوي (تجريبي)": {
+      "main": [
+        [
+          {
+            "node": "حدث تجريبي (يدوي فقط)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حدث تجريبي (يدوي فقط)": {
+      "main": [
+        [
+          {
+            "node": "ترتيب بيانات الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ترتيب بيانات الطلب": {
+      "main": [
+        [
+          {
+            "node": "طلب سليم؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "طلب سليم؟": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-04 (سجل الطلبات)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تسليم لـ P1-11 (فحص العنوان والقائمة السوداء)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "حدث غير سليم (متسجّل في التنفيذ)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp102"
+}

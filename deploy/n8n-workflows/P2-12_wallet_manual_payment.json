@@ -1,0 +1,529 @@
+{
+  "name": "[A] P2-12 | دفع المحفظة اليدوي",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "28557062-3d30-42da-82c8-66d01f118ee8",
+      "name": "تشغيل يدوي (تجريبي)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "notes": "نقطة البداية التجريبية. بعد الربط تتبدل بالمدخلات الحقيقية.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "bc170bb7-a686-40bf-b58a-1ca6bbea4a28",
+      "name": "[معطّل] مدخل: تبليغ العميلة بالتحويل",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ],
+      "notes": "بعد الربط: من الشات (المرحلة 3) أو صفحة الطلب.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "1c78692f-5f3a-4128-9344-73835ceda36a",
+      "name": "[معطّل] مدخل: تأكيدك أو رفضك (Telegram)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ],
+      "notes": "بعد الربط: زر تأكيد أو رفض.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "676e4fda-798f-4009-803c-a4a9c61ac0cb",
+      "name": "[معطّل] جدولة كنس المنتهي",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        780
+      ],
+      "notes": "بعد الربط: تشغيل دوري.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// طلبات محفظة (Vodafone Cash) بتحويل يدوي. كل الأرقام والأسماء للتجربة بس.\nconst NOW = '2026-09-19T20:00:00Z';\nconst rep = (id, amount, ref) => ({ json: { op: 'REPORT', FIELD_ORDER_ID: id, amount, reference: ref } });\nconst own = (op, id, by) => ({ json: { op, FIELD_ORDER_ID: id, requested_by: by, reason: 'TEST_REASON' } });\nreturn [\n  rep('TEST-W1', 200, ' ref-1 '),\n  rep('TEST-W3', 150, 'REF-1'),                          // نفس رقم العملية لطلب تاني\n  rep('TEST-W3', 100, 'REF-3'),                          // مبلغ غلط\n  own('OWNER_CONFIRM', 'TEST-W1', 'TEST-STRANGER'),      // من حد مش مسموح\n  own('OWNER_CONFIRM', 'TEST-W1', 'TEST-OWNER'),\n  own('OWNER_CONFIRM', 'TEST-W3', 'TEST-OWNER'),         // من غير تحويل مبلغ عنه\n  own('OWNER_CONFIRM', 'TEST-W1', 'TEST-OWNER'),         // تاني\n  { json: { op: 'SWEEP' } },\n  own('OWNER_REJECT', 'TEST-W3', 'TEST-OWNER'),\n  rep('TEST-W1', 200, 'REF-9'),                          // الطلب اتدفع\n  { json: { op: 'REPORT', amount: 10 } },\n].map(x => ({ json: { ...x.json, test_now: NOW } }));"
+      },
+      "id": "b1103c3f-3a9d-41c1-bb63-77ac0f57e77f",
+      "name": "بيانات تجريبية",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "notes": "11 عملية: تبليغ، رقم مكرر، مبلغ غلط، تأكيد من حد غريب، تأكيد، انتهاء مدة، ورفض.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// مفاتيح التشغيل. بعد الربط تتقرا من جدول flags في قاعدة n8n.\n// غيّري P2_12_ENABLED إلى false وشغّلي تاني للتأكد إن المفتاح بيقفل الـ workflow.\nconst FLAGS = { P2_12_ENABLED: true, TEST_MODE: $env.ALLOW_TEST_MODE === 'true' };\nreturn $input.all().map(i => ({ json: { ...i.json, enabled: FLAGS.P2_12_ENABLED, test_mode: FLAGS.TEST_MODE } }));"
+      },
+      "id": "6378b270-4864-427c-8080-e877aaa81699",
+      "name": "قراءة مفتاح التشغيل",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "notes": "أول خطوة: مفتاح التشغيل والوضع التجريبي.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.enabled }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "9681229c-0357-4e90-a2d4-0dacdbc54f5f",
+      "name": "P2-12 شغال؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        300
+      ],
+      "notes": "لو المفتاح مقفول، الـ workflow بتقف هنا.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "4995e548-0512-493b-87f5-e155b5ab1685",
+      "name": "متوقف بمفتاح الإيقاف",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        560
+      ],
+      "notes": "مفيش أي معالجة بتحصل لما المفتاح مقفول.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// خانات فاضلة: المصادر الحقيقية بتتحدد وقت الربط. من غيرها خارج التجربة الـ workflow بتتوقف بأمان.\nconst WALLET_SOURCE = '';\nreturn $input.all().map(i => {\n  const j = i.json;\n  if (!j.test_mode) return { json: { ...j, status: 'REJECTED_NOT_CONFIGURED' } };\n  return i;\n});"
+      },
+      "id": "09dab78b-a186-407c-814e-ea202f81eea4",
+      "name": "التحقق وتجهيز المدخلات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ],
+      "notes": "خارج التجربة بيتوقف لحد ما المصادر تتحدد.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// دفع المحفظة اليدوي (Vodafone Cash): العميلة بتبلّغ بالتحويل (المبلغ ورقم العملية)، وإنتِ اللي بتأكدي أو ترفضي. الكود بيتأكد إن:\n// المبلغ = إجمالي الطلب، ورقم العملية مش مستخدم لطلب تاني (تكرار = 🔴)، والتأكيد من صاحبة المتجر بس، والطلب لسه مستني تحويل.\n// الطلب اللي مستني تحويل أكتر من المدة بيتلغي وبيتفك حجزه. (قراءة إيصال الصورة بتتضاف في P3-05، والتأكيد النهائي بيفضل ليكي.)\n// OWNER_IDS = رقم تليجرام صاحب المتجر (اتحدد 2026-10-24).\n// خانات فاضلة: TRANSFER_TTL_HOURS (مدة الانتظار)، OWNER_IDS، رقم المحفظة اللي بيتحول عليه. القيم التجريبية للتجربة بس.\nconst TRANSFER_TTL_HOURS = null, OWNER_IDS = (() => { try { const v = $env.TELEGRAM_OWNER_CHAT_ID; return v ? [String(v)] : []; } catch (e) { return []; } })();\nconst TEST_TTL = 24, TEST_OWNERS = ['TEST-OWNER'];\nconst TEST_ORDERS = { 'TEST-W1': { state: 'AWAITING_TRANSFER', total: 200, created: '2026-09-19T18:00:00Z' }, 'TEST-W2': { state: 'AWAITING_TRANSFER', total: 300, created: '2026-09-18T14:00:00Z' },\n                      'TEST-W3': { state: 'AWAITING_TRANSFER', total: 150, created: '2026-09-19T19:00:00Z' } };\nconst str = v => typeof v === 'string' && v.length > 0;\nlet orders = null; const refs = {}; const reported = {};\nreturn $input.all().flatMap(i => {\n  const j = i.json;\n  if (j.status) return [i];\n  const tm = j.test_mode === true;\n  if (orders === null) orders = tm ? JSON.parse(JSON.stringify(TEST_ORDERS)) : {};\n  const owners = tm ? TEST_OWNERS : OWNER_IDS, ttl = tm ? TEST_TTL : TRANSFER_TTL_HOURS;\n  const id = j.FIELD_ORDER_ID;\n  const one = (status, extra) => [{ json: { ...j, ref: id || '-', status, actions: [], alerts: [], ...(extra || {}) } }];\n  if (j.op === 'SWEEP') {\n    if (ttl === null) return one('REJECTED_NOT_CONFIGURED', { ref: 'SWEEP' });\n    const due = Object.entries(orders).filter(([k, o]) => o.state === 'AWAITING_TRANSFER' && !reported[k] && (Date.parse(j.test_now) - Date.parse(o.created)) / 3600000 >= ttl);\n    if (!due.length) return one('SWEEP_NOTHING_EXPIRED', { ref: 'SWEEP' });\n    return due.map(([k, o]) => { o.state = 'CANCELLED'; return { json: { ...j, ref: k, status: 'TRANSFER_EXPIRED', actions: [{ action: 'CANCEL_ORDER' }, { action: 'RELEASE_INVENTORY' }], alerts: [{ code: 'TRANSFER_EXPIRED', ref: k }], message_key: 'MSG_TRANSFER_EXPIRED' } }; });\n  }\n  if (!str(id) || !['REPORT', 'OWNER_CONFIRM', 'OWNER_REJECT'].includes(j.op)) return one('REJECTED_BAD_PAYLOAD', { ref: '-' });\n  const o = orders[id];\n  if (!o) return one('HOLD_ORDER_NOT_FOUND', { alerts: [{ code: 'HOLD_ORDER_NOT_FOUND', ref: id }] });\n  if (j.op === 'REPORT') {\n    const rf = String(j.reference || '').trim().toUpperCase();\n    if (o.state !== 'AWAITING_TRANSFER') return one('REJECTED_ORDER_NOT_AWAITING_TRANSFER');\n    if (!rf || !(j.amount > 0)) return one('REJECTED_BAD_PAYLOAD', { ref: '-' });\n    if (refs[rf] && refs[rf] !== id) return one('SECURITY_DUPLICATE_TRANSFER_REFERENCE', { alerts: [{ code: 'SECURITY_DUPLICATE_TRANSFER_REFERENCE', ref: rf }] });\n    if (j.amount !== o.total) { refs[rf] = id; return one('HOLD_TRANSFER_AMOUNT_MISMATCH', { alerts: [{ code: 'HOLD_TRANSFER_AMOUNT_MISMATCH', ref: id }] }); }\n    refs[rf] = id; reported[id] = rf;\n    return one('TRANSFER_REPORTED', { message_key: 'MSG_TRANSFER_RECEIVED' });\n  }\n  if (!owners.includes(j.requested_by)) return one('SECURITY_UNAUTHORIZED_COMMAND', { alerts: [{ code: 'SECURITY_UNAUTHORIZED_COMMAND', ref: j.requested_by }] });\n  if (o.state === 'PAID') return one('SKIPPED_ALREADY_PAID');\n  if (o.state !== 'AWAITING_TRANSFER') return one('REJECTED_ORDER_NOT_AWAITING_TRANSFER');\n  if (j.op === 'OWNER_REJECT') return one('TRANSFER_REJECTED', { message_key: 'MSG_TRANSFER_REJECTED' });\n  if (!reported[id]) return one('REJECTED_NO_TRANSFER_REPORTED');\n  o.state = 'PAID';\n  return one('PAID_CONFIRMED', { actions: [{ action: 'MARK_PAID' }], records: [{ tab: 'payments', method: 'WALLET_MANUAL', amount: o.total, reference: reported[id] }], message_key: 'MSG_PAYMENT_CONFIRMED' });\n});"
+      },
+      "id": "dcf8396a-693b-4f8f-84aa-4a7e79206dae",
+      "name": "دفع المحفظة اليدوي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        300
+      ],
+      "notes": "تبليغ التحويل، تأكيدك، رفض، وانتهاء المدة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nconst alert = (code, ref, j) => out.push({ json: { kind: 'ALERT', alert_source: 'P2-12', alert_code: code, alert_ref: ref, test_mode: j.test_mode } });\nfor (const i of $input.all()) {\n  const j = i.json, s = j.status;\n  if (j.kind === 'FINAL') { out.push({ json: j }); continue; }\n  if (s === 'REJECTED_NOT_CONFIGURED') { alert(s, '-', j); continue; }\n  const ref = j.ref === undefined ? '-' : j.ref;\n  out.push({ json: { kind: 'RESULT', ref, status: s, test_mode: j.test_mode } });\n  if (s === 'REJECTED_BAD_PAYLOAD') alert(s, '-', j);\n  (j.actions || []).forEach(a => out.push({ json: { kind: 'ACTION', ref, action: a.action, value: a.value === undefined ? null : a.value, test_mode: j.test_mode } }));\n  (j.records || []).forEach(r => out.push({ json: { ...r, kind: 'RECORD', ref, test_mode: j.test_mode } }));\n  if (j.message_key) out.push({ json: { kind: 'MESSAGE', ref, template: j.message_key, test_mode: j.test_mode } });\n  (j.alerts || []).forEach(a => alert(a.code, a.ref === undefined ? ref : a.ref, j));\n  (j.extra || []).forEach(x => out.push({ json: { ...x, test_mode: j.test_mode } }));\n}\nreturn out;"
+      },
+      "id": "f462f760-16c3-4a23-853a-1d5c7202ce3d",
+      "name": "تجهيز المخرجات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ],
+      "notes": "كل نتيجة وتنبيه وإجراء: عناصر منفصلة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'ACTION' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "14921d21-9e4d-443d-b1c7-7fd977791467",
+      "name": "إجراء؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        100
+      ],
+      "notes": "الإجراءات المطلوبة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "dd223312-0c12-4950-a4ea-b0047f6d3b10",
+      "name": "[معطّل] تحديث الطلب: مدفوع، أو إلغاء وفك حجز",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        60
+      ],
+      "notes": "بعد الربط: عبر P1-03 وP2-04 وP2-07.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'MESSAGE' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "f2030c18-5031-49ed-8bd7-79c814f93de2",
+      "name": "رسالة عميلة؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        300
+      ],
+      "notes": "رسايل العميلة (مفاتيح قوالب).",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "7c0aa469-a918-4e0c-84ab-d05c3ba7e353",
+      "name": "[معطّل] بوابة الإرسال P1-13",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        260
+      ],
+      "notes": "بعد الربط: قرار الإرسال (SANDBOX أو LIVE).",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "bf6825da-119a-4a91-a54a-b04b8b63f752",
+      "name": "[معطّل] واتساب: إرسال الرسالة",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2340,
+        260
+      ],
+      "notes": "بعد ربط واتساب (المرحلة 3): القالب المعتمد من Meta.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'RECORD' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "bcd9b987-d176-40c4-bdf0-198227b1ef6e",
+      "name": "تسجيل؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        500
+      ],
+      "notes": "تسجيل في Sheets.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "b6dd38fe-0c6b-4513-9ade-b1140ff588a1",
+      "name": "[معطّل] Sheets: تاب payments",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        460
+      ],
+      "notes": "بعد الربط: تسجيل الدفع اليدوي.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'ALERT' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "6352c5f1-e8c9-472f-9bb0-820a644d9cb0",
+      "name": "تنبيه؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        700
+      ],
+      "notes": "التنبيهات.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "63f5725c-4613-45cb-b960-cac03bf675fd",
+      "name": "[معطّل] تنبيه عبر P1-05",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        660
+      ],
+      "notes": "بعد الربط: تنبيه عبر P1-05.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// فحص ذاتي للبيانات التجريبية.\nconst items = $input.all().map(i => i.json);\nconst same = (a, b) => JSON.stringify(a) === JSON.stringify(b);\nconst R = items.filter(j => j.kind === 'RESULT').map(j => j.ref + ':' + j.status);\nconst A = items.filter(j => j.kind === 'ACTION').map(j => j.ref + ':' + j.action + (j.value === null ? '' : ':' + j.value));\nconst M = items.filter(j => j.kind === 'MESSAGE').map(j => j.ref + ':' + j.template);\nconst REC = items.filter(j => j.kind === 'RECORD').map(j => j.ref + ':' + (j.tab || '-'));\nconst AL = items.filter(j => j.kind === 'ALERT').map(j => j.alert_code + '|' + j.alert_ref).sort();\nconst EXP = {\"results\": [\"TEST-W1:TRANSFER_REPORTED\", \"TEST-W3:SECURITY_DUPLICATE_TRANSFER_REFERENCE\", \"TEST-W3:HOLD_TRANSFER_AMOUNT_MISMATCH\", \"TEST-W1:SECURITY_UNAUTHORIZED_COMMAND\", \"TEST-W1:PAID_CONFIRMED\", \"TEST-W3:REJECTED_NO_TRANSFER_REPORTED\", \"TEST-W1:SKIPPED_ALREADY_PAID\", \"TEST-W2:TRANSFER_EXPIRED\", \"TEST-W3:TRANSFER_REJECTED\", \"TEST-W1:REJECTED_ORDER_NOT_AWAITING_TRANSFER\", \"-:REJECTED_BAD_PAYLOAD\"], \"actions\": [\"TEST-W1:MARK_PAID\", \"TEST-W2:CANCEL_ORDER\", \"TEST-W2:RELEASE_INVENTORY\"], \"messages\": [\"TEST-W1:MSG_TRANSFER_RECEIVED\", \"TEST-W1:MSG_PAYMENT_CONFIRMED\", \"TEST-W2:MSG_TRANSFER_EXPIRED\", \"TEST-W3:MSG_TRANSFER_REJECTED\"], \"records\": [\"TEST-W1:payments\"], \"alerts\": [\"SECURITY_DUPLICATE_TRANSFER_REFERENCE|REF-1\", \"HOLD_TRANSFER_AMOUNT_MISMATCH|TEST-W3\", \"SECURITY_UNAUTHORIZED_COMMAND|TEST-STRANGER\", \"TRANSFER_EXPIRED|TEST-W2\", \"REJECTED_BAD_PAYLOAD|-\"]};\nconst check = {};\ncheck.results = same(R, EXP.results);\ncheck.actions = same(A, EXP.actions);\ncheck.messages = same(M, EXP.messages);\ncheck.records = same(REC, EXP.records);\ncheck.alerts = same(AL, EXP.alerts.slice().sort());\nconst isTest = items.every(j => j.test_mode === true);\nreturn [{ json: { check, self_test: isTest ? (Object.values(check).every(v => v === true) ? 'PASS' : 'FAIL') : 'N/A' } }];"
+      },
+      "id": "183ea02b-351f-4c42-90cc-77543a25234e",
+      "name": "ملخص وفحص ذاتي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        1000
+      ],
+      "notes": "بيقارن النتايج بالمتوقع: PASS أو FAIL.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "content": "## [A] P2-12 | دفع المحفظة اليدوي (Vodafone Cash)\nالطلب بيبقى مستني تحويل. العميلة بتبلّغ بالمبلغ ورقم العملية، والكود بيتأكد إن المبلغ = إجمالي الطلب ورقم العملية مش مستخدم لطلب تاني. **التأكيد النهائي منك إنتِ دايمًا** (مش أوتوماتيك)، لأن أي تحويل ممكن يتزوّر. الطلب اللي مستني تحويل أكتر من المدة بيتلغي وبيتفك حجزه.\n\n**Inactive: من غير Credentials.**\n\n**قرارات مطلوبة:** رقم المحفظة ومدة الانتظار.\n\n**خانات فاضلة:** TRANSFER_TTL_HOURS، OWNER_IDS، رقم المحفظة، FIELD_*.\n\n**الأرقام والأسماء في التجربة للتجربة بس.**\n\n**النتيجة المتوقعة:** self_test = PASS",
+        "height": 760,
+        "width": 680
+      },
+      "id": "795110bc-233e-4833-b35b-f10ac7ff06e9",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -560
+      ]
+    }
+  ],
+  "connections": {
+    "تشغيل يدوي (تجريبي)": {
+      "main": [
+        [
+          {
+            "node": "بيانات تجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بيانات تجريبية": {
+      "main": [
+        [
+          {
+            "node": "قراءة مفتاح التشغيل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة مفتاح التشغيل": {
+      "main": [
+        [
+          {
+            "node": "P2-12 شغال؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P2-12 شغال؟": {
+      "main": [
+        [
+          {
+            "node": "التحقق وتجهيز المدخلات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "متوقف بمفتاح الإيقاف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التحقق وتجهيز المدخلات": {
+      "main": [
+        [
+          {
+            "node": "دفع المحفظة اليدوي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "دفع المحفظة اليدوي": {
+      "main": [
+        [
+          {
+            "node": "تجهيز المخرجات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إجراء؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] تحديث الطلب: مدفوع، أو إلغاء وفك حجز",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "رسالة عميلة؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] بوابة الإرسال P1-13",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "[معطّل] بوابة الإرسال P1-13": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] واتساب: إرسال الرسالة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تسجيل؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] Sheets: تاب payments",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "تنبيه؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] تنبيه عبر P1-05",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "تجهيز المخرجات": {
+      "main": [
+        [
+          {
+            "node": "إجراء؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "رسالة عميلة؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تسجيل؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تنبيه؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ملخص وفحص ذاتي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "wfp212"
+}

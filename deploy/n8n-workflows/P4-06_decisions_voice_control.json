@@ -1,0 +1,331 @@
+{
+  "name": "[D] P4-06 | صندوق القرارات والتحكم بالكلام",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "97599bd9-1106-4889-be0e-cbbecf5e79c0",
+      "name": "تشغيل يدوي (تجريبي)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "notes": "نقطة البداية التجريبية. بعد الربط تتبدل بالمدخلات الحقيقية.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "c230d97a-b822-4a01-8064-a8bfed2eb101",
+      "name": "[معطّل] مدخل: رسايل Telegram",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ],
+      "notes": "بعد الربط: أسئلة وأوامر وقرارات (وافق/ارفض) من صاحبة المتجر.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "bc5e947a-a836-4f5c-a734-499c0a6d9439",
+      "name": "[معطّل] جدولة الملخص الصباحي",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ],
+      "notes": "بعد الربط: تشغيل تلقائي كل صباح.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// أوامر Telegram من صاحبة المتجر. كل النصوص والأرقام للتجربة بس.\nconst q = (id, text, by) => ({ json: { op: 'QUERY', msg_id: id, text, requested_by: by } });\nconst c = (id, text, by) => ({ json: { op: 'COMMAND', msg_id: id, text, requested_by: by } });\nconst d = (id, action, by) => ({ json: { op: 'DECISION', decision_id: id, action, requested_by: by } });\nreturn [\n  q('Q1', 'مبيعات النهاردة كام', 'TEST-OWNER'),\n  q('Q2', 'اكتر منتج مرتجع', 'TEST-OWNER'),\n  q('Q3', 'سؤال غريب مش معروف', 'TEST-OWNER'),\n  c('C1', 'اخفي TEST-SKU-1', 'TEST-OWNER'),\n  c('C2', 'وقف كوبون WELCOME10', 'TEST-STRANGER'),\n  d('D1', 'APPROVE', 'TEST-OWNER'),\n  d('D1', 'APPROVE', 'TEST-OWNER'),\n  d('D2', 'REJECT', 'TEST-OWNER'),\n  { json: { op: 'MORNING_SUMMARY' } },\n];"
+      },
+      "id": "e3f3d2d0-7785-40a8-b2e0-09e99f1de633",
+      "name": "بيانات تجريبية",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "notes": "9 رسايل: أسئلة معروفة ومجهولة، أمر، أمر من غريب، قرار وتكراره، ورفض، وملخص صباحي.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// مفاتيح التشغيل. بعد الربط تتقرا من جدول flags في قاعدة n8n.\n// غيّري P4_06_ENABLED إلى false وشغّلي تاني للتأكد إن المفتاح بيقفل الـ workflow.\nconst FLAGS = { P4_06_ENABLED: true, TEST_MODE: $env.ALLOW_TEST_MODE === 'true' };\nreturn $input.all().map(i => ({ json: { ...i.json, enabled: FLAGS.P4_06_ENABLED, test_mode: FLAGS.TEST_MODE } }));"
+      },
+      "id": "967eeb1c-7542-4c0a-a5e6-f8856971c024",
+      "name": "قراءة مفتاح التشغيل",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "notes": "أول خطوة: مفتاح التشغيل والوضع التجريبي.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.enabled }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "0e9ec319-6671-4895-ae9a-1045babefc83",
+      "name": "P4-06 شغال؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        300
+      ],
+      "notes": "لو المفتاح مقفول، الـ workflow بتقف هنا.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "3d5107d8-4f4c-4fda-9c29-cd3d50d00122",
+      "name": "متوقف بمفتاح الإيقاف",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        560
+      ],
+      "notes": "مفيش أي معالجة بتحصل لما المفتاح مقفول.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// خانات فاضلة: المصادر الحقيقية بتتحدد وقت الربط. من غيرها خارج التجربة الـ workflow بتتوقف بأمان.\nconst DECISIONS_SOURCE = '';\nreturn $input.all().map(i => {\n  const j = i.json;\n  if (!j.test_mode) return { json: { ...j, status: 'REJECTED_NOT_CONFIGURED' } };\n  return i;\n});"
+      },
+      "id": "9bff2058-2926-47b1-a629-45f39888d672",
+      "name": "التحقق وتجهيز المدخلات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ],
+      "notes": "خارج التجربة بيتوقف لحد ما المصادر تتحدد.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// صندوق القرارات وأوامر الكلام: أسئلة عن الأرقام الحقيقية (اسأل الداتا)، أوامر سريعة (اخفي منتج، وقف كوبون)، موافقة أو رفض على قرار معلّق، وملخص صباحي.\n// كلهم من صاحبة المتجر بس. الأسئلة والأوامر بتتحول لاستعلام حقيقي في الباك إند (عقدة معطّلة)، مش بترد بأرقام من هنا.\n// OWNER_IDS: رقم تليجرام بتاع صاحب المتجر (اتحدد 2026-10-24). QUERY_HANDLERS: الأسئلة المعروفة (فاضية).\nconst OWNER_IDS = (() => { try { const v = $env.TELEGRAM_OWNER_CHAT_ID; return v ? [String(v)] : []; } catch (e) { return []; } })(), QUERY_HANDLERS = [];\nconst TEST_OWNERS = ['TEST-OWNER'], TEST_QUERIES = ['مبيعات النهارده', 'اكتر منتج مرتجع', 'مبيعات الاسبوع'];\nconst norm = s => String(s).replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/النهاردة/g, 'النهارده').trim();\nconst decided = {};\nreturn $input.all().map(i => {\n  const j = i.json;\n  if (j.status) return { json: { ...j, actions: [], alerts: [], records: [] } };\n  const owners = j.test_mode ? TEST_OWNERS : OWNER_IDS, queries = j.test_mode ? TEST_QUERIES : QUERY_HANDLERS;\n  const done = (status, extra) => ({ json: { ...j, ref: j.msg_id || j.decision_id || '-', status, actions: [], alerts: [], ...(extra || {}) } });\n  if (!['QUERY', 'COMMAND', 'DECISION', 'MORNING_SUMMARY'].includes(j.op)) return done('REJECTED_BAD_PAYLOAD', { ref: '-' });\n  if (j.op === 'MORNING_SUMMARY') return done('MORNING_SUMMARY_TRIGGERED', { actions: [{ action: 'BUILD_MORNING_SUMMARY' }] });\n  if (!owners.includes(String(j.requested_by))) return done('SECURITY_UNAUTHORIZED_COMMAND', { alerts: [{ code: 'SECURITY_UNAUTHORIZED_COMMAND', ref: j.requested_by }] });\n  if (j.op === 'QUERY') {\n    const known = queries.some(q => norm(j.text).includes(norm(q)));\n    return done(known ? 'QUERY_ROUTED' : 'QUERY_UNKNOWN', { actions: known ? [{ action: 'RUN_DATA_QUERY', value: j.text }] : [], message_key: known ? null : 'MSG_QUERY_UNKNOWN' });\n  }\n  if (j.op === 'COMMAND') return done('COMMAND_ROUTED', { actions: [{ action: 'RUN_QUICK_COMMAND', value: j.text }] });\n  if (decided[j.decision_id]) return done('SKIPPED_ALREADY_DECIDED');\n  if (!['APPROVE', 'REJECT'].includes(j.action)) return done('REJECTED_BAD_PAYLOAD', { ref: '-' });\n  decided[j.decision_id] = true;\n  return done('DECISION_APPLIED', { actions: [{ action: j.action === 'APPROVE' ? 'APPLY_PENDING_DECISION' : 'DISCARD_PENDING_DECISION', value: j.decision_id }] });\n});"
+      },
+      "id": "357f9aeb-e31a-4904-acb7-e8eedede4f56",
+      "name": "توجيه الأسئلة والأوامر والقرارات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        300
+      ],
+      "notes": "اسأل الداتا، أوامر سريعة، صندوق قرارات، وملخص صباحي.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nconst alert = (code, ref, j) => out.push({ json: { kind: 'ALERT', alert_source: 'P4-06', alert_code: code, alert_ref: ref, test_mode: j.test_mode } });\nfor (const i of $input.all()) {\n  const j = i.json, s = j.status;\n  if (j.kind === 'FINAL') { out.push({ json: j }); continue; }\n  if (s === 'REJECTED_NOT_CONFIGURED') { alert(s, '-', j); continue; }\n  const ref = j.ref === undefined ? '-' : j.ref;\n  out.push({ json: { kind: 'RESULT', ref, status: s, test_mode: j.test_mode } });\n  if (s === 'REJECTED_BAD_PAYLOAD') alert(s, '-', j);\n  (j.actions || []).forEach(a => out.push({ json: { kind: 'ACTION', ref, action: a.action, value: a.value === undefined ? null : a.value, test_mode: j.test_mode } }));\n  (j.records || []).forEach(r => out.push({ json: { ...r, kind: 'RECORD', ref, test_mode: j.test_mode } }));\n  if (j.message_key) out.push({ json: { kind: 'MESSAGE', ref, template: j.message_key, test_mode: j.test_mode } });\n  (j.alerts || []).forEach(a => alert(a.code, a.ref === undefined ? ref : a.ref, j));\n  (j.extra || []).forEach(x => out.push({ json: { ...x, test_mode: j.test_mode } }));\n}\nreturn out;"
+      },
+      "id": "fa201add-3292-4d33-82e3-c36e291f6ab9",
+      "name": "تجهيز المخرجات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ],
+      "notes": "كل نتيجة وتنبيه وإجراء: عناصر منفصلة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'ALERT' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "22f48f59-481c-4ec6-9b35-5bad29fd1c3d",
+      "name": "تنبيه؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        100
+      ],
+      "notes": "التنبيهات.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "026e464e-951e-4bdb-98f8-164c722676de",
+      "name": "[معطّل] تنبيه عبر P1-05",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        60
+      ],
+      "notes": "بعد الربط: تنبيه عبر P1-05.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// فحص ذاتي للبيانات التجريبية.\nconst items = $input.all().map(i => i.json);\nconst same = (a, b) => JSON.stringify(a) === JSON.stringify(b);\nconst R = items.filter(j => j.kind === 'RESULT').map(j => j.ref + ':' + j.status);\nconst A = items.filter(j => j.kind === 'ACTION').map(j => j.ref + ':' + j.action + (j.value === null ? '' : ':' + j.value));\nconst M = items.filter(j => j.kind === 'MESSAGE').map(j => j.ref + ':' + j.template);\nconst REC = items.filter(j => j.kind === 'RECORD').map(j => j.ref + ':' + (j.tab || '-'));\nconst AL = items.filter(j => j.kind === 'ALERT').map(j => j.alert_code + '|' + j.alert_ref).sort();\nconst EXP = {\"results\": [\"Q1:QUERY_ROUTED\", \"Q2:QUERY_ROUTED\", \"Q3:QUERY_UNKNOWN\", \"C1:COMMAND_ROUTED\", \"C2:SECURITY_UNAUTHORIZED_COMMAND\", \"D1:DECISION_APPLIED\", \"D1:SKIPPED_ALREADY_DECIDED\", \"D2:DECISION_APPLIED\", \"-:MORNING_SUMMARY_TRIGGERED\"], \"actions\": [\"Q1:RUN_DATA_QUERY:مبيعات النهاردة كام\", \"Q2:RUN_DATA_QUERY:اكتر منتج مرتجع\", \"C1:RUN_QUICK_COMMAND:اخفي TEST-SKU-1\", \"D1:APPLY_PENDING_DECISION:D1\", \"D2:DISCARD_PENDING_DECISION:D2\", \"-:BUILD_MORNING_SUMMARY\"], \"messages\": [\"Q3:MSG_QUERY_UNKNOWN\"], \"alerts\": [\"SECURITY_UNAUTHORIZED_COMMAND|TEST-STRANGER\"]};\nconst check = {};\ncheck.results = same(R, EXP.results);\ncheck.actions = same(A, EXP.actions);\ncheck.messages = same(M, EXP.messages);\ncheck.alerts = same(AL, EXP.alerts.slice().sort());\nconst isTest = items.every(j => j.test_mode === true);\nreturn [{ json: { check, self_test: isTest ? (Object.values(check).every(v => v === true) ? 'PASS' : 'FAIL') : 'N/A' } }];"
+      },
+      "id": "920cdba7-0077-4bbf-b41e-a5307b8eab85",
+      "name": "ملخص وفحص ذاتي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        400
+      ],
+      "notes": "بيقارن النتايج بالمتوقع: PASS أو FAIL.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "content": "## [D] P4-06 | صندوق القرارات والتحكم بالكلام\n\"اسأل الداتا\" بيوجّه سؤالك لاستعلام حقيقي في الباك إند، أوامر سريعة زي \"اخفي المنتج\"، صندوق قرارات بزرّي وافق/ارفض لأي حاجة معلّقة من الـ workflows التانية، وملخص صباحي. كله من صاحبة المتجر بس.\n\n**Inactive: من غير Credentials.**\n\n**قرارات مطلوبة:** لا يوجد قرار مباشر.\n\n**خانات فاضلة:** OWNER_IDS، QUERY_HANDLERS (الأسئلة المعروفة).\n\n**الأرقام والأسماء في التجربة للتجربة بس.**\n\n**النتيجة المتوقعة:** self_test = PASS",
+        "height": 760,
+        "width": 680
+      },
+      "id": "cb1f6247-380d-4e1d-97a0-2bb6daee28d4",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -560
+      ]
+    }
+  ],
+  "connections": {
+    "تشغيل يدوي (تجريبي)": {
+      "main": [
+        [
+          {
+            "node": "بيانات تجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بيانات تجريبية": {
+      "main": [
+        [
+          {
+            "node": "قراءة مفتاح التشغيل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة مفتاح التشغيل": {
+      "main": [
+        [
+          {
+            "node": "P4-06 شغال؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P4-06 شغال؟": {
+      "main": [
+        [
+          {
+            "node": "التحقق وتجهيز المدخلات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "متوقف بمفتاح الإيقاف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التحقق وتجهيز المدخلات": {
+      "main": [
+        [
+          {
+            "node": "توجيه الأسئلة والأوامر والقرارات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "توجيه الأسئلة والأوامر والقرارات": {
+      "main": [
+        [
+          {
+            "node": "تجهيز المخرجات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تنبيه؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] تنبيه عبر P1-05",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "تجهيز المخرجات": {
+      "main": [
+        [
+          {
+            "node": "تنبيه؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ملخص وفحص ذاتي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "wfp406"
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=RIVE backup integrity check (read only)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=RIVE_DEPLOY_DIR=/opt/rive/rive-backend/deploy
+# Optional off-server check: put RIVE_VERIFY_REMOTE=... and BACKUP_PASSPHRASE=... in this file (chmod 600, root only).
+EnvironmentFile=-/etc/rive/backup-verify.env
+ExecStart=/bin/bash /opt/rive/rive-backend/deploy/backup-verify.sh
+# A non-zero exit marks the unit failed (`systemctl --failed`, `journalctl -u rive-backup-verify`); see docs/RUNBOOK_BACKUP_RESTORE.md for alerting.
+Nice=10

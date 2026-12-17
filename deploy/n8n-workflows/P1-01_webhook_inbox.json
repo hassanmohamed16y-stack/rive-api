@@ -1,0 +1,887 @@
+{
+  "name": "P1-01 | استقبال الـ webhooks",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "4d403dec-3413-4762-917c-318fee454b44",
+      "name": "تشغيل يدوي (تجريبي)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "notes": "نقطة البداية التجريبية. بعد الربط تتستبدل بعقدة Webhook.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// بيانات تجريبية بنفس شكل أحداث الباك إند (EVENTS_CONTRACT v1).\n// متوقّعة بسر تجريبي بس، مش السر الحقيقي.\nconst crypto = require('crypto');\nconst TEST_SECRET = 'TEST_ONLY_SECRET_not_used_in_live_000000000000';\nconst now = Math.floor(Date.now() / 1000);\nconst mk = (id, opts = {}) => {\n  const body = { event_id: id, type: 'order.created', version: 1, occurred_at: new Date().toISOString(), source: 'backend', test: true,\n    data: { order: { order_id: 'TEST-ORDER-' + id, order_number: 'RIV-TEST-' + id, status: 'AWAITING_CONFIRMATION', payment_method: 'COD', total_piasters: 0 } } };\n  const raw = JSON.stringify(body);\n  const ts = opts.ts ?? now;\n  let sig = 'v1=' + crypto.createHmac('sha256', TEST_SECRET).update(ts + '.' + raw, 'utf8').digest('hex');\n  if (opts.badSig) sig = 'v1=' + '0'.repeat(64);\n  return { json: { source: 'rive-backend', raw_body: raw, body,\n    headers: { 'x-rive-event-id': id, 'x-rive-timestamp': String(ts), 'x-rive-signature': sig } } };\n};\nreturn [\n  mk('evt_TEST_1001'),                      // سليم\n  mk('evt_TEST_1001'),                      // نفس الحدث تاني (مكرر)\n  mk('evt_TEST_1002'),                      // سليم تاني\n  mk('evt_TEST_1003', { badSig: true }),    // توقيع غلط (يترفض)\n  mk('evt_TEST_1004', { ts: now - 1000 }),  // وقت قديم أكتر من 5 دقايق (يترفض)\n];"
+      },
+      "id": "d5d70100-b0e8-4bba-8f05-8667d659795c",
+      "name": "بيانات تجريبية",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "notes": "4 أحداث ثابتة: سليم، مكرر، سليم، توقيع غلط.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// مفاتيح التشغيل. بعد الربط الكامل تتقرا من جدول flags.\n// TEST_MODE بيأثر على التشغيل اليدوي التجريبي بس؛ الأحداث الحقيقية من الـ webhook بتتفحص دايماً بالسر الحقيقي.\nconst FLAGS = { P1_01_ENABLED: true, TEST_MODE: $env.ALLOW_TEST_MODE === 'true' };\nreturn $input.all().map(i => ({ json: { ...i.json, enabled: FLAGS.P1_01_ENABLED, test_mode: i.json.from_webhook ? false : FLAGS.TEST_MODE } }));"
+      },
+      "id": "e512df1e-41a1-4f48-88cb-457c3d05ab0c",
+      "name": "قراءة مفتاح التشغيل",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "notes": "أول خطوة في كل workflow: بتقرا مفتاح التشغيل والوضع التجريبي.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.enabled }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "2722de86-e363-404a-aedb-ceb636e65a23",
+      "name": "P1-01 شغال؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        300
+      ],
+      "notes": "لو المفتاح مقفول، الـ workflow بتقف هنا.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "578b1bca-3707-438f-8c76-b46145ec2494",
+      "name": "متوقف بمفتاح الإيقاف",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        480
+      ],
+      "notes": "مفيش أي معالجة بتحصل لما المفتاح مقفول.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// فحص توقيع أحداث الباك إند: v1=hex(HMAC_SHA256(secret, timestamp + '.' + rawBody)).\n// السر الحقيقي مش في n8n خالص (مش في البيئة ولا في الـ workflow): التحقق بيتم في الباك إند (POST /agent/webhook-signature/verify عن طريق P0-01).\n// حالة الاختبار (test_mode) بتتفحص هنا بسر اختبار ثابت مالوش قيمة. لو الباك إند مش متاح أو السر مش متظبط عنده: الحدث بيترفض.\nconst crypto = require('crypto');\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst TEST_SECRET = 'TEST_ONLY_SECRET_not_used_in_live_000000000000';\nconst MAX_SKEW = 300;\nconst now = Math.floor(Date.now() / 1000);\nconst out = [];\nfor (const i of $input.all()) {\n  const j = i.json;\n  const h = j.headers || {};\n  let ok = false, reason = '';\n  if (j.source !== 'rive-backend') {\n    reason = 'unknown_source';\n  } else {\n    const ts = Number(h['x-rive-timestamp']);\n    const sig = String(h['x-rive-signature'] || '');\n    const raw = typeof j.raw_body === 'string' ? j.raw_body : '';\n    if (!raw) reason = 'no_raw_body';\n    else if (!Number.isFinite(ts) || Math.abs(now - ts) > MAX_SKEW) reason = 'stale_timestamp';\n    else {\n      if (j.test_mode) {\n        const exp = 'v1=' + crypto.createHmac('sha256', TEST_SECRET).update(ts + '.' + raw, 'utf8').digest('hex');\n        const eb = Buffer.from(exp, 'utf8'), sb = Buffer.from(sig, 'utf8');   // P2d-29: نقارن البايتات مش عدد الحروف\n        ok = eb.length === sb.length && crypto.timingSafeEqual(eb, sb);\n        if (!ok) reason = 'bad_signature';\n      } else {\n        let vr = null;\n        try { vr = await __gw('rive', 'POST', '/webhook-signature/verify', { body: { timestamp: ts, signature: sig, raw_body: raw } }); } catch (e) { vr = null; }\n        ok = !!(vr && vr.statusCode === 200 && vr.body && vr.body.ok === true);\n        if (!ok) reason = (vr && vr.statusCode === 200 && vr.body && vr.body.reason) || 'verify_unavailable';\n      }\n      if (ok && (!j.body || h['x-rive-event-id'] !== j.body.event_id)) { ok = false; reason = 'event_id_mismatch'; }\n    }\n  }\n  out.push({ json: { ...j, signature_ok: ok, signature_reason: ok ? 'ok' : reason } });\n}\nreturn out;\n"
+      },
+      "id": "05778d93-640c-4cc9-8f6c-8f9525507062",
+      "name": "فحص التوقيع (HMAC)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ],
+      "notes": "خانة فاضلة SECRET. فحص HMAC الحقيقي يتركّب وقت الربط، وخارج الوضع التجريبي كل حدث بيتعامل معاه كغير موقّع.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// مفتاح منع التكرار = المصدر + event_id + النوع (event_id ثابت مع كل إعادة محاولة)\nreturn $input.all().map(i => {\n  const b = i.json.body || {};\n  return { json: {\n    ...i.json,\n    FIELD_EVENT_ID: b.event_id,\n    FIELD_EVENT_TYPE: b.type,\n    dedup_key: [i.json.source, b.event_id, b.type].join(':'),\n    received_at: new Date().toISOString()\n  }};\n});"
+      },
+      "id": "11a03269-045b-42c2-ad0d-37235e736807",
+      "name": "توحيد الحدث ومفتاح التكرار",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        300
+      ],
+      "notes": "بيبني مفتاح فريد لكل حدث وبيسجل وقت الاستلام.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// منع تكرار دائم: بنقرا جدول rive_events (مفتاح التكرار = المصدر + event_id + النوع) قبل ما نعدّي الحدث،\n// وبنخزّنه بعد القرار. الأحداث التجريبية (test_mode) ما بتلمسش الجدول، بس بتتفحص جوا التشغيل الواحد.\nconst incoming = $('توحيد الحدث ومفتاح التكرار').all();\nconst stored = new Set($input.all().map(r => r.json && r.json.dedup_key).filter(k => typeof k === 'string' && k));\nconst seen = new Set();\nreturn incoming.map(i => {\n  const key = i.json.dedup_key;\n  const persistent = i.json.test_mode !== true && stored.has(key);\n  let status;\n  if (!i.json.signature_ok) {\n    status = 'REJECTED_SIGNATURE';\n  } else if (persistent || seen.has(key)) {\n    status = 'DUPLICATE';\n  } else {\n    seen.add(key);\n    status = 'NEW';\n  }\n  return { json: { ...i.json, status, duplicate_of_stored: persistent } };\n});"
+      },
+      "id": "c201bacf-decf-4244-a954-6c2cb2bc3fc1",
+      "name": "منع التكرار",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ],
+      "notes": "بيصنّف كل حدث: NEW أو DUPLICATE أو REJECTED_SIGNATURE.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.status }}",
+              "value2": "NEW"
+            }
+          ]
+        }
+      },
+      "id": "3186d25e-2727-469f-9056-e33fd447e0d9",
+      "name": "حدث جديد؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        100
+      ],
+      "notes": "الأحداث الجديدة بس هي اللي بتكمل للتخزين والتوجيه.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.status }}",
+              "value2": "REJECTED_SIGNATURE"
+            }
+          ]
+        }
+      },
+      "id": "dc544715-8f82-4aa4-b81e-23c7ca3d6f29",
+      "name": "توقيع مرفوض؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        300
+      ],
+      "notes": "الأحداث الغير موقّعة بتروح للتنبيه ومش بتتخزن كأحداث سليمة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "2aea3fef-7191-4771-91e1-95d1b07f3f05",
+      "name": "[معطّل] تنبيه 🔴 عبر P1-05",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        300
+      ],
+      "notes": "بعد الربط: تنبيه فوري عبر موزّع التنبيهات P1-05 على Telegram.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// فحص ذاتي: المتوقع = جديد 2 / مكرر 1 / مرفوض 2 (توقيع غلط + وقت قديم)\nconst items = $input.all();\nconst counts = { NEW: 0, DUPLICATE: 0, REJECTED_SIGNATURE: 0 };\nitems.forEach(i => { counts[i.json.status] = (counts[i.json.status] || 0) + 1; });\nconst expected = { NEW: 2, DUPLICATE: 1, REJECTED_SIGNATURE: 2 };\nconst reasons = items.filter(i => i.json.status === 'REJECTED_SIGNATURE').map(i => i.json.signature_reason).sort();\nconst isTest = items.every(i => i.json.test_mode);\nconst match = Object.keys(expected).every(k => counts[k] === expected[k]) && JSON.stringify(reasons) === JSON.stringify(['bad_signature','stale_timestamp']);\nreturn [{ json: { counts, expected, reasons, self_test: isTest ? (match ? 'PASS' : 'FAIL') : 'N/A' } }];"
+      },
+      "id": "d6cc3b56-fa30-47b3-a5d6-140330824955",
+      "name": "ملخص وفحص ذاتي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        520
+      ],
+      "notes": "بيعد النتايج وبيقارنها بالمتوقع: PASS أو FAIL.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "content": "## P1-01 | استقبال الـ webhooks\nمنع التكرار وتخزين الأحداث الخام.\n\n**الدور بعد قرار D15:** بيستقبل نسخة من أحداث Paymob والشحن وMeta (من الباك إند أو مباشرة). الموقع والدفع بيشتغلوا من غير n8n.\n\n**Inactive: من غير Credentials.**\n\n**خانات فاضلة لازم تتملّي قبل الربط:**\n- FIELD_EVENT_ID / FIELD_EVENT_TYPE / FIELD_ORDER_ID / FIELD_AMOUNT: أسماء حقول مؤقتة\n- SECRET (فحص التوقيع)\n- المسار الحقيقي للـ Webhook\n- جدول events وقاعدة n8n\n\n**النتيجة المتوقعة للتشغيل التجريبي:**\nself_test = PASS (جديد 2، مكرر 1، مرفوض 1)",
+        "height": 380,
+        "width": 520
+      },
+      "id": "d9187ca9-bfa8-4272-a6b1-cdb43ee80003",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -140
+      ]
+    },
+    {
+      "name": "Webhook حقيقي (rive-events)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        500
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {
+          "rawBody": true
+        },
+        "path": "rive-events",
+        "responseMode": "onReceived"
+      },
+      "webhookId": "12d602fa-8992-4011-a2ba-ef0cafafb311",
+      "notes": "بعد الربط: تتوصل مكان التشغيل اليدوي، ويتحدد المسار الحقيقي. لازم Paymob وMeta وشركة الشحن يبعتوا لنفس المدخل."
+    },
+    {
+      "name": "تجهيز الحدث الحقيقي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        500
+      ],
+      "parameters": {
+        "jsCode": "// يبني { source, raw_body, body, headers } من الطلب الحقيقي.\n// النص الخام لازم يكون نفس البايتات اللي الباك اند وقّعها، فبنقراه من البيانات الخام (rawBody).\nconst out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const j = items[i].json || {};\n  const h = {};\n  for (const [k, v] of Object.entries(j.headers || {})) h[String(k).toLowerCase()] = Array.isArray(v) ? v[0] : v;\n  let raw = '';\n  try {\n    if (items[i].binary && items[i].binary.data) {\n      const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n      raw = buf.toString('utf8');\n    }\n  } catch (e) { raw = ''; }\n  let body = j.body;\n  if (raw) { try { body = JSON.parse(raw); } catch (e) { /* يفضل body زي ما هو */ } }\n  out.push({ json: { source: 'rive-backend', from_webhook: true, raw_body: raw, body, headers: h } });\n}\nreturn out;"
+      },
+      "notes": "بيحوّل طلب الـ webhook لنفس شكل البيانات التجريبية. التوقيع لازم يتفحص على النص الخام زي ما وصل بالظبط."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.FIELD_EVENT_TYPE }}",
+                    "rightValue": "order.created",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "order.created"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.FIELD_EVENT_TYPE }}",
+                    "rightValue": "payment.succeeded",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "leftValue": "={{ $json.FIELD_EVENT_TYPE }}",
+                    "rightValue": "payment.failed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "payment"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.FIELD_EVENT_TYPE }}",
+                    "rightValue": "order.status_changed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "order.status_changed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.FIELD_EVENT_TYPE }}",
+                    "rightValue": "admin.login",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "admin.login"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.FIELD_EVENT_TYPE }}",
+                    "rightValue": "whatsapp.inbound",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "whatsapp.inbound"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "غير مبني بعد"
+        }
+      },
+      "id": "728d9607-d0c8-4d01-96af-07c4120ef6a3",
+      "name": "توجيه حسب نوع الحدث",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2340,
+        60
+      ],
+      "notes": "order.created يروح P1-02، الدفع يروح P1-03، وتغيير الحالة يروح P1-04. باقي الأنواع هتتوصل لما نبني workflows بتاعتها.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp102",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "8a73d902-f28a-4f19-90de-85070984742e",
+      "name": "تشغيل P1-02 (طلب جديد)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2600,
+        -20
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7115b5f0-5971-4595-8225-67f00bcb64e2",
+      "name": "أنواع لسه مش متوصلة",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2600,
+        160
+      ],
+      "notes": "بتتسجل في سجل التنفيذات بس لحد ما نبني workflows بتاعتها."
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp103",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "dc285af7-621f-4bba-b310-46b9017aef6a",
+      "name": "تشغيل P1-03 (مراقب الدفع)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2600,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp104",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "190272f7-83d5-4b84-819d-67836f05e01b",
+      "name": "تشغيل P1-04 (تحديث حالة الطلب)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2600,
+        170
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp112",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "8e483c2b-c0db-4b71-858b-2e263d74bf5e",
+      "name": "تشغيل P1-12 (دخول الأدمن)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2600,
+        370
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp302",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "0b83f71b-8b64-4b90-8562-41df03dcd6ab",
+      "name": "تشغيل P3-02 (رسالة واتساب)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2600,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_events"
+        },
+        "returnAll": true
+      },
+      "id": "e45262c8-81a1-50a2-935b-38a5da7b6e1c",
+      "name": "قراءة سجل الأحداث (rive_events)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1430,
+        300
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.test_mode === true }}",
+              "value2": false
+            }
+          ]
+        }
+      },
+      "id": "f18da443-d4d4-5eae-aaf9-4420723e2791",
+      "name": "حدث حقيقي (مش تجريبي)؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1950,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "dedup_key": "={{ $json.dedup_key }}",
+            "event_type": "={{ $json.FIELD_EVENT_TYPE }}",
+            "received_at": "={{ $json.received_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "dedup_key",
+              "displayName": "dedup_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      },
+      "id": "96888ebf-6aa5-5e6b-9d54-45afdc7c1078",
+      "name": "تخزين الحدث (rive_events)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2080,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// بعد التخزين بنعيد قراءة الجدول: لو نفس الحدث وصل مرتين في نفس اللحظة، الصف الأقدم (أقل id) بس هو اللي يكمّل والتاني يتوقف.\n// الأحداث الأصلية (بالـ body) بترجع من 'حدث جديد؟' بنفس ترتيب صفوف الإدخال. لو مفيش معلومات كافية للحكم، الحدث بيكمّل (أخف ضرر من إنه يضيع).\nconst inserted = $('تخزين الحدث (rive_events)').all();\nconst rows = $input.all().map(r => r.json).filter(r => r && typeof r.dedup_key === 'string' && r.dedup_key);\nconst events = $('حدث جديد؟').all().filter(i => i.json.test_mode !== true);\nreturn events.filter((e, idx) => {\n  const own = inserted[idx] && inserted[idx].json ? Number(inserted[idx].json.id) : NaN;\n  const ids = rows.filter(r => r.dedup_key === e.json.dedup_key).map(r => Number(r.id)).filter(n => Number.isFinite(n));\n  if (!Number.isFinite(own) || ids.length === 0) return true;\n  return Math.min(...ids) === own;\n}).map(i => ({ json: i.json }));"
+      },
+      "id": "5bdc0cf2-db71-5c87-9012-dcf5bcd6f5a4",
+      "name": "استرجاع الحدث بعد التخزين",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_events"
+        },
+        "returnAll": true
+      },
+      "id": "edcc5673-1e38-5bbd-b53c-e44502cdb061",
+      "name": "إعادة قراءة السجل (الأسبق يكسب)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2210,
+        20
+      ],
+      "alwaysOutputData": true
+    }
+  ],
+  "connections": {
+    "تشغيل يدوي (تجريبي)": {
+      "main": [
+        [
+          {
+            "node": "بيانات تجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بيانات تجريبية": {
+      "main": [
+        [
+          {
+            "node": "قراءة مفتاح التشغيل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة مفتاح التشغيل": {
+      "main": [
+        [
+          {
+            "node": "P1-01 شغال؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P1-01 شغال؟": {
+      "main": [
+        [
+          {
+            "node": "فحص التوقيع (HMAC)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "متوقف بمفتاح الإيقاف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص التوقيع (HMAC)": {
+      "main": [
+        [
+          {
+            "node": "توحيد الحدث ومفتاح التكرار",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "توحيد الحدث ومفتاح التكرار": {
+      "main": [
+        [
+          {
+            "node": "قراءة سجل الأحداث (rive_events)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "منع التكرار": {
+      "main": [
+        [
+          {
+            "node": "حدث جديد؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "توقيع مرفوض؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ملخص وفحص ذاتي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حدث جديد؟": {
+      "main": [
+        [
+          {
+            "node": "حدث حقيقي (مش تجريبي)؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "توقيع مرفوض؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] تنبيه 🔴 عبر P1-05",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook حقيقي (rive-events)": {
+      "main": [
+        [
+          {
+            "node": "تجهيز الحدث الحقيقي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز الحدث الحقيقي": {
+      "main": [
+        [
+          {
+            "node": "قراءة مفتاح التشغيل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "توجيه حسب نوع الحدث": {
+      "main": [
+        [
+          {
+            "node": "تشغيل P1-02 (طلب جديد)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تشغيل P1-03 (مراقب الدفع)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تشغيل P1-04 (تحديث حالة الطلب)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تشغيل P1-12 (دخول الأدمن)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تشغيل P3-02 (رسالة واتساب)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "أنواع لسه مش متوصلة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة سجل الأحداث (rive_events)": {
+      "main": [
+        [
+          {
+            "node": "منع التكرار",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حدث حقيقي (مش تجريبي)؟": {
+      "main": [
+        [
+          {
+            "node": "تخزين الحدث (rive_events)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "توجيه حسب نوع الحدث",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تخزين الحدث (rive_events)": {
+      "main": [
+        [
+          {
+            "node": "إعادة قراءة السجل (الأسبق يكسب)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "استرجاع الحدث بعد التخزين": {
+      "main": [
+        [
+          {
+            "node": "توجيه حسب نوع الحدث",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إعادة قراءة السجل (الأسبق يكسب)": {
+      "main": [
+        [
+          {
+            "node": "استرجاع الحدث بعد التخزين",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp101"
+}

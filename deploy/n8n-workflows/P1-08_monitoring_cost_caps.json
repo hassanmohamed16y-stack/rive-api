@@ -1,0 +1,174 @@
+{
+  "name": "P1-08 | تنبيه فشل الـ workflows",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "d51a4fe8-edae-4893-b2dd-55f71082f76e",
+      "name": "فشل workflow",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "notes": "بيتنادى تلقائي لما أي workflow (متظبط عليه Error workflow) يفشل.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// يحوّل فشل أي workflow لتنبيه. الأسرار (توكن بوت / Bearer) بتتشال من نص الخطأ قبل أي إرسال.\nconst redact = s => String(s || '')\n  .replace(/bot\\d+:[A-Za-z0-9_-]+/g, 'bot***')\n  .replace(/Bearer\\s+[A-Za-z0-9._~+\\/=-]+/gi, 'Bearer ***')\n  .replace(/Basic\\s+[A-Za-z0-9+\\/=]{6,}/gi, 'Basic ***')\n  .replace(/([?&](?:secret|token|access_token|api_key|apikey|key|signature|sig)=)[^&\\s\"']+/gi, '$1***')\n  .replace(/\\s+/g, ' ').trim().slice(0, 300);\nreturn $input.all().map(i => {\n  const j = i.json || {};\n  const wf = j.workflow || {};\n  const ex = j.execution || {};\n  const err = ex.error || {};\n  const name = wf.name || 'UNKNOWN';\n  const node = (err.node && err.node.name) || ex.lastNodeExecuted || '-';\n  const detail = 'فشل عند: ' + node + ' — ' + redact(err.message) + (ex.id ? ' (تنفيذ #' + ex.id + ')' : '');\n  return { json: {\n    alert_source: 'P1-08',\n    alert_code: 'WORKFLOW_FAILED',\n    alert_ref: name,\n    text: detail,\n    self_failure: wf.id === 'wfp105',   // لو موزّع التنبيهات نفسه وقع، ماينفعش نعتمد عليه\n    direct_message: '🔴 [P1-08] WORKFLOW_FAILED | ' + name + '\\n' + detail,\n  } };\n});\n"
+      },
+      "id": "52b0102c-e506-4970-9c53-dc3ff205f597",
+      "name": "تجهيز التنبيه",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "58508e4b-2049-4bfd-8f81-14f7be9da8fd",
+              "leftValue": "={{ $json.self_failure }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fb59666b-d70b-4fd1-bc90-6071a9f01302",
+      "name": "موزّع التنبيهات نفسه وقع؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $env.TELEGRAM_OWNER_CHAT_ID }}",
+        "text": "={{ String($json.direct_message ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "161e0d22-44ae-487c-b0ab-0b909dab0634",
+      "name": "تليجرام مباشر (P1-05 وقع)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "rivTelegram1",
+          "name": "Rive Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "adbd6a95-db94-4c53-9641-7d7830b429a7",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P1-08 | تنبيه فشل الـ workflows\n\nلما أي workflow من بتوع RIVÉ يفشل، بيوصلك تنبيه 🔴 `WORKFLOW_FAILED` فيه اسم الـ workflow والخطوة اللي وقعت عندها (التوكنات بتتشال من نص الخطأ). التنبيه بيعدّي على P1-05 (يعني مايتكررش قبل ساعة). لو P1-05 نفسه هو اللي وقع بيتبعت لتليجرام مباشرة.\n\n**متظبط عليه:** P1-01 / 02 / 03 / 04 / 05 / 07 (إعداد Error workflow جوه كل واحد).\n\n**مؤجّل (من غير مصدر بيانات حقيقي، ومش هنخترع أرقام):** متابعة صرف Claude API وواتساب وسقف التكلفة، ورصد الـ workflow المجدول اللي ماشتغلش، وإعادة التشغيل التلقائي.",
+        "height": 330,
+        "width": 560
+      },
+      "id": "024b4d2f-cc5f-4298-bad7-f1c8b07d6e54",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "فشل workflow": {
+      "main": [
+        [
+          {
+            "node": "تجهيز التنبيه",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز التنبيه": {
+      "main": [
+        [
+          {
+            "node": "موزّع التنبيهات نفسه وقع؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "موزّع التنبيهات نفسه وقع؟": {
+      "main": [
+        [
+          {
+            "node": "تليجرام مباشر (P1-05 وقع)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "wfp108"
+}

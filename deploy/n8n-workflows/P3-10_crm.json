@@ -1,0 +1,261 @@
+{
+  "name": "P3-10 | العملاء (CRM)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 4 * * *"
+            }
+          ]
+        }
+      },
+      "id": "fd5dc690-5fd8-4025-8994-f55a3ca03550",
+      "name": "كل يوم 4 الفجر",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_orders"
+        },
+        "returnAll": true
+      },
+      "id": "f0eea318-40b5-454b-94a3-ef38b4d26419",
+      "name": "قراءة سجل الطلبات",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        260,
+        200
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_customers"
+        },
+        "returnAll": true
+      },
+      "id": "282891a4-7855-4683-b252-397adf764221",
+      "name": "قراءة العميلات",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        520,
+        200
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// تصنيف العميلات من سجل الطلبات (rive_orders) ويتكتب في rive_customers (segment, segment_at). الطلبات التجريبية (is_test) مابتتحسبش.\n// الشرائح: RISKY (ألغت 3 طلبات أو أكتر) > VIP (5 طلبات أو أكتر) > IDLE (آخر طلب من 60 يوم أو أكتر) > REPEAT (طلبين أو أكتر) > NEW (طلب واحد خلال 30 يوم) > REGULAR (طلب واحد أقدم).\n// الأرقام ثابتة فوق وتتغيّر بسهولة. بيحدّث بس اللي شريحتها اتغيّرت. عميلة بقت RISKY لأول مرة = تنبيه (CUSTOMER_TAGGED_RISKY).\nconst VIP_ORDERS = 5, REPEAT_ORDERS = 2, IDLE_DAYS = 60, NEW_DAYS = 30, RISKY_CANCELLATIONS = 3;\nconst orders = $('قراءة سجل الطلبات').all().map(i => i.json).filter(o => o && o.phone && o.is_test !== true);\nconst customers = $input.all().map(i => i.json).filter(c => c && c.phone);\nconst prev = new Map(customers.map(c => [c.phone, c]));\nconst by = new Map();\nfor (const o of orders) {\n  const s = by.get(o.phone) || { active: 0, cancelled: 0, last: 0 };\n  if (String(o.order_state) === 'CANCELLED') s.cancelled += 1;\n  else s.active += 1;\n  const t = new Date(o.created_at).getTime();\n  if (Number.isFinite(t) && t > s.last) s.last = t;\n  by.set(o.phone, s);\n}\nconst now = Date.now(), nowIso = new Date().toISOString();\nconst updates = [], alerts = [];\nfor (const [phone, s] of by) {\n  const days = s.last ? Math.floor((now - s.last) / 86400000) : null;\n  let segment;\n  if (s.cancelled >= RISKY_CANCELLATIONS) segment = 'RISKY';\n  else if (s.active >= VIP_ORDERS) segment = 'VIP';\n  else if (s.active >= 1 && days !== null && days >= IDLE_DAYS) segment = 'IDLE';\n  else if (s.active >= REPEAT_ORDERS) segment = 'REPEAT';\n  else if (s.active === 1 && days !== null && days <= NEW_DAYS) segment = 'NEW';\n  else if (s.active === 1) segment = 'REGULAR';\n  else continue;\n  const old = prev.get(phone);\n  if (!old) continue; // مفيش صف عميلة (P1-04 بيعمله مع أول طلب)\n  if (old.segment === segment) continue;\n  updates.push({ json: { kind: 'UPDATE', phone, segment, segment_at: nowIso } });\n  if (segment === 'RISKY') alerts.push({ json: { kind: 'ALERT', alert_source: 'P3-10', alert_code: 'CUSTOMER_TAGGED_RISKY', alert_ref: phone, text: `🟢 العميلة ${phone} اتصنّفت \"خطر\": ألغت ${s.cancelled} طلبات. فكّري تضيفيها للقائمة السوداء (rive_blacklist) أو تطلبي عربون.` } });\n}\nreturn [...updates, ...alerts];"
+      },
+      "id": "9b2cc7a6-e146-4744-8d60-dc856f682370",
+      "name": "تصنيف العميلات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter(i => i.json.kind === 'UPDATE').map(i => ({ json: { phone: i.json.phone, segment: i.json.segment, segment_at: i.json.segment_at } }));"
+      },
+      "id": "c8afbc90-756c-4464-a018-189218d47046",
+      "name": "تجهيز التحديثات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_customers"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "phone",
+              "condition": "eq",
+              "keyValue": "={{ $json.phone }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "segment": "={{ $json.segment }}",
+            "segment_at": "={{ $json.segment_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "29320a2e-a1f2-4f5f-ad56-9ac4d325fa53",
+      "name": "حفظ الشريحة",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter(i => i.json.kind === 'ALERT').map(i => ({ json: { alert_source: i.json.alert_source, alert_code: i.json.alert_code, alert_ref: i.json.alert_ref, text: i.json.text } }));"
+      },
+      "id": "ef888219-9228-4afd-9401-e446fd5675c0",
+      "name": "تجهيز التنبيهات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "06f36891-f443-440f-8be4-e69b444d2fb2",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1300,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P3-10 | العملاء (CRM): الشرائح\nكل يوم 4 الفجر بيحسب شريحة كل عميلة من `rive_orders` (من غير الطلبات التجريبية) ويكتبها في `rive_customers` (segment, segment_at).\nالشرائح: RISKY (ألغت 3+) > VIP (5+ طلبات) > IDLE (آخر طلب من 60 يوم+) > REPEAT (طلبين+) > NEW (طلب واحد خلال 30 يوم) > REGULAR.\nعميلة بقت RISKY = 🟢 تنبيه في التقرير اليومي. الطلب نفسه مابيتغيّرش.\nمؤجّل: الإحالة (الباك إند فيه referrals) و\"نبّهني لما يرجع\" (محتاجة واتساب).\nلازم Published.",
+        "height": 340,
+        "width": 560
+      },
+      "id": "ad03f1d8-efae-4d11-9a7b-dbbe77504f9e",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "كل يوم 4 الفجر": {
+      "main": [
+        [
+          {
+            "node": "قراءة سجل الطلبات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة سجل الطلبات": {
+      "main": [
+        [
+          {
+            "node": "قراءة العميلات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة العميلات": {
+      "main": [
+        [
+          {
+            "node": "تصنيف العميلات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تصنيف العميلات": {
+      "main": [
+        [
+          {
+            "node": "تجهيز التحديثات",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تجهيز التنبيهات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز التحديثات": {
+      "main": [
+        [
+          {
+            "node": "حفظ الشريحة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز التنبيهات": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp310"
+}

@@ -1,0 +1,130 @@
+# RIVÉ "lite" — small server (2 GB RAM): backend + n8n + Caddy + cron only.
+# The store and admin stay on Vercel; the database stays on Neon.
+# Values come from deploy/.env (created by setup-lite.sh, never committed).
+# Use:  docker compose -f docker-compose.lite.yml <command>
+
+name: rive
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  backend:
+    <<: [*restart, *logging]
+    # Hardened. The Dockerfile sets USER node; the root filesystem is read-only (only /tmp and HOME are writable, which is all the
+    # app and `prisma migrate deploy` write: verified as an unprivileged user on a read-only copy of the tree).
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/node:mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    env_file: .env
+    mem_limit: 800m
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Set in deploy/.env (1 = Caddy only, 2 = Cloudflare + Caddy); docs/DEPLOY_STAGING.md section 5.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      # Visitors only are rate limited; the store rendering pages from inside the server is not.
+      THROTTLE_SKIP_INTERNAL: "true"
+      NODE_OPTIONS: "--max-old-space-size=512"
+      AGENT_BASE_URL: https://n8n.${DOMAIN}
+      # The cron container calls http://backend:3000, so without this Telegram's webhook would be registered to that internal host.
+      TELEGRAM_WEBHOOK_BASE_URL: https://api.${DOMAIN}
+
+  # n8n keeps its own data in a local file database (no Postgres needed here).
+  n8n:
+    <<: [*restart, *logging]
+    image: n8nio/n8n:${N8N_VERSION:?set N8N_VERSION in deploy/.env to an exact, tested n8n version (never latest), see docs/N8N_HARDENING.md}
+    mem_limit: 700m
+    environment:
+      N8N_HOST: n8n.${DOMAIN}
+      N8N_PROTOCOL: https
+      N8N_PORT: "5678"
+      WEBHOOK_URL: https://n8n.${DOMAIN}/
+      N8N_PROXY_HOPS: "1"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?run setup-lite.sh first}
+      GENERIC_TIMEZONE: Africa/Cairo
+      TZ: Africa/Cairo
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      NODE_OPTIONS: "--max-old-space-size=450"
+      # Secrets are n8n CREDENTIALS and settings are written into the workflows at import time (deploy/n8n/import.sh): nothing a
+      # Code node could read is in this container's environment, so $env and process.env are closed to workflows.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto,tls
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  caddy:
+    <<: [*restart, *logging]
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?run setup-lite.sh first}
+      ACME_EMAIL: ${ACME_EMAIL}
+      # Who may open the n8n editor (space separated IPs/CIDRs). Empty = nobody. Webhooks are not affected.
+      N8N_UI_ALLOWED_IPS: ${N8N_UI_ALLOWED_IPS:-127.0.0.1}
+    volumes:
+      - ./Caddyfile.lite:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - n8n
+
+  # Scheduled calls the backend needs (were GitHub Actions / Vercel Cron before).
+  cron:
+    <<: [*restart, *logging]
+    image: alpine:3.20
+    environment:
+      INTERNAL_CRON_SECRET: ${INTERNAL_CRON_SECRET}
+      # Optional: lets a failed job message the owner (see cron-job.sh). Empty = log line only.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_OWNER_CHAT_ID: ${TELEGRAM_OWNER_CHAT_ID:-}
+    volumes:
+      - ./cron-job.sh:/usr/local/bin/cron-job.sh:ro
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache curl >/dev/null
+        cat > /etc/crontabs/root <<EOF
+        # The three jobs below share one 15-minute slot on purpose. Neon (free) suspends the database after
+        # 5 idle minutes; a job every minute / 2 / 5 minutes kept it awake 24/7 and used up the monthly quota
+        # (Nov 2026: backups failed with "exceeded the quota"). Orders still get their events right away: the
+        # backend sends them straight after the order is saved; these runs are only the safety net.
+        */15 * * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh expire-reservations 60 /api/v1/internal/expire-reservations
+        */15 * * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh agent-events-dispatch 60 /api/v1/internal/agent-events/dispatch
+        # Once a day (P3-3): clears stale login counters. A single daily run on purpose (Neon free tier idles when quiet).
+        17 3 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh cleanup-login-locks 60 /api/v1/internal/auth/cleanup-login-locks
+        47 3 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh cleanup-refresh-tokens 60 /api/v1/internal/auth/cleanup-refresh-tokens
+        27 3 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh purge-cart-sessions 60 /api/v1/internal/cart-sessions/purge
+        37 3 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh purge-guest-sessions 60 /api/v1/internal/guest-sessions/purge
+        30 20 * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh telegram-daily-report 60 /api/v1/internal/telegram/daily-report
+        # Customer notifications (outbox): retries what is due, 20 rows per run. Overlapping runs are safe (rows are claimed with SKIP LOCKED + a lease).
+        # NOT ACTIVE until this file is deployed to the server by the owner; remove the line to stop it (queued rows simply wait).
+        */15 * * * * INTERNAL_CRON_SECRET=$$INTERNAL_CRON_SECRET TELEGRAM_BOT_TOKEN=$$TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_CHAT_ID=$$TELEGRAM_OWNER_CHAT_ID /usr/local/bin/cron-job.sh notifications-dispatch 90 /api/v1/internal/notifications/dispatch
+        EOF
+        chmod 600 /etc/crontabs/root
+        exec crond -f -l 8
+    depends_on:
+      - backend
+
+volumes:
+  n8n_data:
+  caddy_data:
+  caddy_config:

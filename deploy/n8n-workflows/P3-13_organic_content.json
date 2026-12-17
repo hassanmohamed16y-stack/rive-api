@@ -1,0 +1,398 @@
+{
+  "name": "[C] P3-13 | المحتوى غير الممول",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6b971858-7cfc-4daa-8cf7-5b05dee9a568",
+      "name": "تشغيل يدوي (تجريبي)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "notes": "نقطة البداية التجريبية. بعد الربط تتبدل بالمدخلات الحقيقية.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "9652a7d9-cf50-43cc-bb52-a4187e6d43fd",
+      "name": "[معطّل] مدخل: مسودة محتوى",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ],
+      "notes": "بعد الربط: أوصاف، بوستات، سكريبتات ريلز (عبر بوابة الذكاء P3-01).",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "6f867984-916b-47d4-ac30-f59013665f88",
+      "name": "[معطّل] مدخل: موافقتك",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ],
+      "notes": "بعد الربط: من Telegram.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "2eb79b3a-634c-4ebc-9426-3c484686a61b",
+      "name": "[معطّل] مراقبة مقاييس الوصول",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        780
+      ],
+      "notes": "بعد الربط: هبوط الوصول من فيس أو إنستجرام.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// طلبات محتوى ونشر. كل النصوص للتجربة بس.\nconst d = (id) => ({ json: { op: 'DRAFT', content_id: id, text: 'محتوى تجريبي عادي', has_image: true, platform: 'INSTAGRAM' } });\nreturn [\n  d('K1'),\n  { json: { op: 'DRAFT', content_id: 'K2', text: 'محتوى فيه TEST_BANNED_WORD', has_image: true, platform: 'FACEBOOK' } },\n  { json: { op: 'DRAFT', content_id: 'K3', text: 'محتوى', has_image: false, platform: 'INSTAGRAM' } },\n  { json: { op: 'APPROVE', content_id: 'K1', requested_by: 'TEST-OWNER' } },\n  { json: { op: 'APPROVE', content_id: 'K1', requested_by: 'TEST-OWNER' } },\n  { json: { op: 'RESTRICTION_SIGNAL', platform: 'INSTAGRAM', drop_percent: 60 } },\n  { json: { op: 'DRAFT', content_id: 'K4' } },\n];"
+      },
+      "id": "2fca705e-3497-4cbf-9ec3-883d257648a7",
+      "name": "بيانات تجريبية",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "notes": "7 عمليات: مسودة سليمة، كلمة ممنوعة، بدون صورة، موافقة ومكررها، وإشارة تقييد.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// مفاتيح التشغيل. بعد الربط تتقرا من جدول flags في قاعدة n8n.\n// غيّري P3_13_ENABLED إلى false وشغّلي تاني للتأكد إن المفتاح بيقفل الـ workflow.\nconst FLAGS = { P3_13_ENABLED: true, TEST_MODE: $env.ALLOW_TEST_MODE === 'true' };\nreturn $input.all().map(i => ({ json: { ...i.json, enabled: FLAGS.P3_13_ENABLED, test_mode: FLAGS.TEST_MODE } }));"
+      },
+      "id": "1d861698-f11b-4b50-ae32-9c589e12429b",
+      "name": "قراءة مفتاح التشغيل",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "notes": "أول خطوة: مفتاح التشغيل والوضع التجريبي.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.enabled }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "841a7b77-1e8f-434c-a218-6fdd894e9a86",
+      "name": "P3-13 شغال؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        300
+      ],
+      "notes": "لو المفتاح مقفول، الـ workflow بتقف هنا.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "caa04098-631d-45d9-a770-75699f001bfc",
+      "name": "متوقف بمفتاح الإيقاف",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        560
+      ],
+      "notes": "مفيش أي معالجة بتحصل لما المفتاح مقفول.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// خانات فاضلة: المصادر الحقيقية بتتحدد وقت الربط. من غيرها خارج التجربة الـ workflow بتتوقف بأمان.\nconst CONTENT_SOURCE = '';\nreturn $input.all().map(i => {\n  const j = i.json;\n  if (!j.test_mode) return { json: { ...j, status: 'REJECTED_NOT_CONFIGURED' } };\n  return i;\n});"
+      },
+      "id": "a662b38b-137d-42fc-af88-6783f88cc58d",
+      "name": "التحقق وتجهيز المدخلات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ],
+      "notes": "خارج التجربة بيتوقف لحد ما المصادر تتحدد.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// المحتوى غير الممول: فحص قبل النشر (كلمات ممنوعة، صورة موجودة)، موافقتك، جدولة النشر، ومراقبة تقييد الحساب (هبوط مفاجئ في الوصول = تنبيه وإيقاف النشر التلقائي مؤقتًا).\n// OWNER_IDS = رقم تليجرام صاحب المتجر (اتحدد 2026-10-24).\n// خانات فاضلة: BANNED_TERMS، RESTRICTION_DROP_THRESHOLD، OWNER_IDS. القيم التجريبية للتجربة بس.\nconst BANNED_TERMS = [], RESTRICTION_DROP_THRESHOLD = null, OWNER_IDS = (() => { try { const v = $env.TELEGRAM_OWNER_CHAT_ID; return v ? [String(v)] : []; } catch (e) { return []; } })();\nconst TEST_BANNED = ['TEST_BANNED_WORD'], TEST_DROP = 50, TEST_OWNERS = ['TEST-OWNER'];\nconst drafts = {};\nreturn $input.all().map(i => {\n  const j = i.json;\n  if (j.status) return { json: { ...j, actions: [], alerts: [], records: [] } };\n  const banned = j.test_mode ? TEST_BANNED : BANNED_TERMS, dropT = j.test_mode ? TEST_DROP : RESTRICTION_DROP_THRESHOLD, owners = j.test_mode ? TEST_OWNERS : OWNER_IDS;\n  const done = (status, extra) => ({ json: { ...j, ref: j.content_id || j.platform || '-', status, actions: [], alerts: [], ...(extra || {}) } });\n  if (j.op === 'RESTRICTION_SIGNAL') {\n    if (dropT === null || !j.platform || !(j.drop_percent >= 0)) return done(dropT === null ? 'REJECTED_NOT_CONFIGURED' : 'REJECTED_BAD_PAYLOAD');\n    if (j.drop_percent >= dropT) return done('ACCOUNT_RESTRICTION_SUSPECTED', { actions: [{ action: 'PAUSE_AUTO_POSTING', value: j.platform }], alerts: [{ code: 'ACCOUNT_RESTRICTION_SUSPECTED', ref: j.platform }] });\n    return done('RESTRICTION_SIGNAL_OK');\n  }\n  if (j.op === 'APPROVE') {\n    if (!owners.includes(j.requested_by)) return done('SECURITY_UNAUTHORIZED_COMMAND', { alerts: [{ code: 'SECURITY_UNAUTHORIZED_COMMAND', ref: j.requested_by }] });\n    const d = drafts[j.content_id];\n    if (!d) return done('REJECTED_UNKNOWN_DRAFT');\n    if (d.published) return done('SKIPPED_ALREADY_PUBLISHED');\n    d.published = true;\n    return done('CONTENT_SCHEDULED', { actions: [{ action: 'SCHEDULE_POST', value: d.platform }] });\n  }\n  if (j.op !== 'DRAFT' || !j.content_id || !j.text || !j.platform) return done('REJECTED_BAD_PAYLOAD', { ref: '-' });\n  if (banned.some(w => j.text.includes(w))) return done('HOLD_CONTENT_REVIEW', { alerts: [{ code: 'HOLD_CONTENT_REVIEW', ref: j.content_id }] });\n  if (!j.has_image) return done('REJECTED_NO_IMAGE');\n  drafts[j.content_id] = { platform: j.platform, published: false };\n  return done('CONTENT_PENDING_APPROVAL', { alerts: [{ code: 'CONTENT_PENDING_APPROVAL', ref: j.content_id }] });\n});"
+      },
+      "id": "c04f809b-345f-436e-bcc2-9ae7aee35922",
+      "name": "فحص ومراقبة المحتوى",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        300
+      ],
+      "notes": "كلمات ممنوعة، صورة، موافقة، وكشف التقييد.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nconst alert = (code, ref, j) => out.push({ json: { kind: 'ALERT', alert_source: 'P3-13', alert_code: code, alert_ref: ref, test_mode: j.test_mode } });\nfor (const i of $input.all()) {\n  const j = i.json, s = j.status;\n  if (j.kind === 'FINAL') { out.push({ json: j }); continue; }\n  if (s === 'REJECTED_NOT_CONFIGURED') { alert(s, '-', j); continue; }\n  const ref = j.ref === undefined ? '-' : j.ref;\n  out.push({ json: { kind: 'RESULT', ref, status: s, test_mode: j.test_mode } });\n  if (s === 'REJECTED_BAD_PAYLOAD') alert(s, '-', j);\n  (j.actions || []).forEach(a => out.push({ json: { kind: 'ACTION', ref, action: a.action, value: a.value === undefined ? null : a.value, test_mode: j.test_mode } }));\n  (j.records || []).forEach(r => out.push({ json: { ...r, kind: 'RECORD', ref, test_mode: j.test_mode } }));\n  if (j.message_key) out.push({ json: { kind: 'MESSAGE', ref, template: j.message_key, test_mode: j.test_mode } });\n  (j.alerts || []).forEach(a => alert(a.code, a.ref === undefined ? ref : a.ref, j));\n  (j.extra || []).forEach(x => out.push({ json: { ...x, test_mode: j.test_mode } }));\n}\nreturn out;"
+      },
+      "id": "e4f397cb-81ad-46e9-9c96-bbf3091c301f",
+      "name": "تجهيز المخرجات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ],
+      "notes": "كل نتيجة وتنبيه وإجراء: عناصر منفصلة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'ACTION' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "2ca3d0d1-afbd-480d-8ce3-61b3ee14f8dd",
+      "name": "إجراء؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        100
+      ],
+      "notes": "الإجراءات المطلوبة.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "934888e8-afbc-461f-928c-572b6c0909d7",
+      "name": "[معطّل] جدولة النشر أو إيقافه",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        60
+      ],
+      "notes": "بعد الربط: عبر Meta وTikTok.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.kind === 'ALERT' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "73529312-2931-4f7d-987f-785ebe3050b4",
+      "name": "تنبيه؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        300
+      ],
+      "notes": "التنبيهات.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "id": "9191423c-36f0-4933-be70-1c2583be1dac",
+      "name": "[معطّل] تنبيه عبر P1-05",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        260
+      ],
+      "notes": "بعد الربط: تنبيه عبر P1-05.",
+      "notesInFlow": true,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// فحص ذاتي للبيانات التجريبية.\nconst items = $input.all().map(i => i.json);\nconst same = (a, b) => JSON.stringify(a) === JSON.stringify(b);\nconst R = items.filter(j => j.kind === 'RESULT').map(j => j.ref + ':' + j.status);\nconst A = items.filter(j => j.kind === 'ACTION').map(j => j.ref + ':' + j.action + (j.value === null ? '' : ':' + j.value));\nconst M = items.filter(j => j.kind === 'MESSAGE').map(j => j.ref + ':' + j.template);\nconst REC = items.filter(j => j.kind === 'RECORD').map(j => j.ref + ':' + (j.tab || '-'));\nconst AL = items.filter(j => j.kind === 'ALERT').map(j => j.alert_code + '|' + j.alert_ref).sort();\nconst EXP = {\"results\": [\"K1:CONTENT_PENDING_APPROVAL\", \"K2:HOLD_CONTENT_REVIEW\", \"K3:REJECTED_NO_IMAGE\", \"K1:CONTENT_SCHEDULED\", \"K1:SKIPPED_ALREADY_PUBLISHED\", \"INSTAGRAM:ACCOUNT_RESTRICTION_SUSPECTED\", \"-:REJECTED_BAD_PAYLOAD\"], \"actions\": [\"K1:SCHEDULE_POST:INSTAGRAM\", \"INSTAGRAM:PAUSE_AUTO_POSTING:INSTAGRAM\"], \"alerts\": [\"CONTENT_PENDING_APPROVAL|K1\", \"HOLD_CONTENT_REVIEW|K2\", \"ACCOUNT_RESTRICTION_SUSPECTED|INSTAGRAM\", \"REJECTED_BAD_PAYLOAD|-\"]};\nconst check = {};\ncheck.results = same(R, EXP.results);\ncheck.actions = same(A, EXP.actions);\ncheck.alerts = same(AL, EXP.alerts.slice().sort());\nconst isTest = items.every(j => j.test_mode === true);\nreturn [{ json: { check, self_test: isTest ? (Object.values(check).every(v => v === true) ? 'PASS' : 'FAIL') : 'N/A' } }];"
+      },
+      "id": "6ec7677b-2daa-4eb3-8edf-4391b0cce85d",
+      "name": "ملخص وفحص ذاتي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        600
+      ],
+      "notes": "بيقارن النتايج بالمتوقع: PASS أو FAIL.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "content": "## [C] P3-13 | المحتوى غير الممول\nكل محتوى بيتفحص (كلمات ممنوعة، وجود صورة) قبل ما يستنى موافقتك وينجدول. مراقبة الحساب: هبوط مفاجئ في الوصول بيوقف النشر التلقائي مؤقتًا وينبّه، بدل ما يستمر ويزوّد الضرر.\n\n**Inactive: من غير Credentials.**\n\n**قرارات مطلوبة:** لا يوجد قرار مباشر.\n\n**خانات فاضلة:** BANNED_TERMS، RESTRICTION_DROP_THRESHOLD، OWNER_IDS، FIELD_*.\n\n**الأرقام والأسماء في التجربة للتجربة بس.**\n\n**النتيجة المتوقعة:** self_test = PASS",
+        "height": 760,
+        "width": 680
+      },
+      "id": "cca5aa6c-0787-4b7a-a39f-ffb46bd8086a",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -560
+      ]
+    }
+  ],
+  "connections": {
+    "تشغيل يدوي (تجريبي)": {
+      "main": [
+        [
+          {
+            "node": "بيانات تجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بيانات تجريبية": {
+      "main": [
+        [
+          {
+            "node": "قراءة مفتاح التشغيل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة مفتاح التشغيل": {
+      "main": [
+        [
+          {
+            "node": "P3-13 شغال؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P3-13 شغال؟": {
+      "main": [
+        [
+          {
+            "node": "التحقق وتجهيز المدخلات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "متوقف بمفتاح الإيقاف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التحقق وتجهيز المدخلات": {
+      "main": [
+        [
+          {
+            "node": "فحص ومراقبة المحتوى",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص ومراقبة المحتوى": {
+      "main": [
+        [
+          {
+            "node": "تجهيز المخرجات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إجراء؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] جدولة النشر أو إيقافه",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "تنبيه؟": {
+      "main": [
+        [
+          {
+            "node": "[معطّل] تنبيه عبر P1-05",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "تجهيز المخرجات": {
+      "main": [
+        [
+          {
+            "node": "إجراء؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تنبيه؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ملخص وفحص ذاتي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "wfp313"
+}

@@ -1,0 +1,51 @@
+# Releases expired order reservations by calling the internal endpoint.
+# MANUAL ONLY (RIV-REV-078): there is NO schedule here. On the VPS the cron container is the single authoritative scheduler
+# (deploy/docker-compose.lite.yml and deploy/docker-compose.yml run `cron-job.sh expire-reservations` against http://backend:3000),
+# and Caddy deliberately answers 404 for /api/v1/internal/* from the internet, so a scheduled GitHub run could only ever fail
+# (a red run every 5 minutes that hides real failures). This workflow exists for a backend whose internal routes are reachable from
+# GitHub, and as the documented manual fallback: run it by hand from the Actions tab if the cron container is down.
+# Requires the repository secrets API_BASE_URL and INTERNAL_CRON_SECRET. Never make /api/v1/internal/* public to make this work.
+name: Expire order reservations
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expire-reservations
+  cancel-in-progress: false
+
+jobs:
+  expire-reservations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Call internal expire-reservations endpoint
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          INTERNAL_CRON_SECRET: ${{ secrets.INTERNAL_CRON_SECRET }}
+        run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$INTERNAL_CRON_SECRET" ]; then
+            echo "API_BASE_URL / INTERNAL_CRON_SECRET are not configured for this repository" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 120 \
+            --request POST \
+            --header "x-internal-cron-secret: ${INTERNAL_CRON_SECRET}" \
+            "${API_BASE_URL%/}/api/v1/internal/expire-reservations"
+
+      - name: Send pending owner notifications (Telegram) and agent events
+        # Retries anything the instant send missed. Harmless when Telegram/agent are not configured.
+        continue-on-error: true
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          INTERNAL_CRON_SECRET: ${{ secrets.INTERNAL_CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 60 \
+            --request POST \
+            --header "x-internal-cron-secret: ${INTERNAL_CRON_SECRET}" \
+            "${API_BASE_URL%/}/api/v1/internal/agent-events/dispatch" > /dev/null

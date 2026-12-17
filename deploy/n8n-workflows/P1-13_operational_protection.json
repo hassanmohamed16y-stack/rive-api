@@ -1,0 +1,174 @@
+{
+  "name": "P1-13 | بوابة الإرسال",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "daec96c2-adf5-4ce4-b07a-3410fb91c5f5",
+      "name": "مدخل: طلب إرسال",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ],
+      "notes": "{ to, kind: ORDER|MARKETING, opt_in, opt_out }",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// بوابة الإرسال: أي رسالة لعميلة لازم تعدّي هنا قبل ما تتبعت.\n// المدخل: { to, kind: 'ORDER' | 'MARKETING' (الافتراضي MARKETING), opt_in, opt_out }\n// SEND_MODE (متغير بيئة): فاضي = ممنوع الإرسال، SANDBOX = أرقام ALLOWED_TEST_RECIPIENTS بس، LIVE = حقيقي.\n// رسايل التسويق محتاجة opt_in = true وopt_out مش true. رسايل الطلب (تأكيد/شحن/فاتورة) مابتحتاجش موافقة تسويق.\nconst norm = s => {\n  let d = String(s === undefined || s === null ? '' : s).replace(/[\\s\\-().]/g, '').replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660));\n  if (d.startsWith('+')) d = d.slice(1);\n  if (d.startsWith('0020')) d = d.slice(4); else if (d.startsWith('20') && d.length === 12) d = d.slice(2); else if (d.startsWith('0') && d.length === 11) d = d.slice(1);\n  return /^1[0125]\\d{8}$/.test(d) ? '+20' + d : null;\n};\nreturn $input.all().map(i => {\n  const j = i.json || {};\n  const mode = String($env.SEND_MODE || '').trim().toUpperCase();\n  const kind = j.kind === 'ORDER' ? 'ORDER' : 'MARKETING';\n  const to = norm(j.to);\n  const allowed = String($env.ALLOWED_TEST_RECIPIENTS || '').split(',').map(norm).filter(Boolean);\n  let ok = false, reason = '', alert = null;\n  if (mode !== 'SANDBOX' && mode !== 'LIVE') {\n    reason = 'SEND_MODE_NOT_SET';\n    alert = { alert_code: 'SEND_BLOCKED_NOT_CONFIGURED', alert_ref: 'SEND_MODE', text: 'الإرسال ممنوع: SEND_MODE مش متحدد (SANDBOX أو LIVE)' };\n  } else if (!to) {\n    reason = 'INVALID_RECIPIENT';\n  } else if (mode === 'SANDBOX') {\n    if (allowed.includes(to)) ok = true;\n    else { reason = 'SANDBOX_RECIPIENT_NOT_ALLOWED'; alert = { alert_code: 'SEND_BLOCKED_SANDBOX', alert_ref: to, text: 'رسالة لرقم برّه الأرقام المسموحة في وضع SANDBOX اتمنعت (' + to + ')' }; }\n  } else if (kind === 'MARKETING' && !(j.opt_in === true && j.opt_out !== true)) {\n    reason = 'NO_MARKETING_CONSENT';\n  } else ok = true;\n  const out = { allowed: ok, reason, mode: mode || null, kind, to };\n  if (alert) { out.has_alert = true; out.alert_source = 'P1-13'; out.alert_code = alert.alert_code; out.alert_ref = alert.alert_ref; out.text = alert.text; } else out.has_alert = false;\n  return { json: out };\n});\n"
+      },
+      "id": "0c02c85e-29da-4e7e-8573-17723c894848",
+      "name": "قرار البوابة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cd72ac0f-8273-44bf-b8a7-5ffbd650b0d9",
+              "leftValue": "={{ $json.has_alert }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "de4be492-54e6-45ce-b27c-65a0db06013a",
+      "name": "في تنبيه؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "2f1f983c-0d5a-49d4-ad03-42c63fc2653c",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// النتيجة اللي بترجع للـ workflow اللي سأل: allowed (true/false) وreason.\nreturn $('قرار البوابة').all().map(i => ({ json: { allowed: i.json.allowed, reason: i.json.reason, mode: i.json.mode, kind: i.json.kind, to: i.json.to } }));\n"
+      },
+      "id": "5a8d6793-92c1-4ee3-afa3-5f5d95b8de6b",
+      "name": "النتيجة للمستدعي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P1-13 | بوابة الإرسال\n\nأي workflow هيبعت رسالة لعميلة (من المرحلة 2) **لازم** يستدعي ده الأول (Execute Workflow مع Wait for sub-workflow) ويبعت بس لو `allowed = true`.\n\n- `SEND_MODE` فاضي = ممنوع. `SANDBOX` = أرقام `ALLOWED_TEST_RECIPIENTS` بس. `LIVE` = حقيقي.\n- رسايل `MARKETING` (الافتراضي) محتاجة `opt_in = true` وopt_out مش true. رسايل `ORDER` (تأكيد/شحن/فاتورة) مابتحتاجش.\n- الباك إند لسه مفيهوش موافقة العميلة، فالتسويق ممنوع فعليًا لحد ما تتضاف.\n- المتغيرات بتتحط في ملف `.env` على السيرفر وبعدين `docker compose up -d n8n`.\n\n**النسخ الاحتياطي:** سكريبت `deploy/backup-n8n.sh` بيتشغّل من cron على السيرفر (مش من n8n).\n**الطلبات التجريبية:** التقرير الأسبوعي/الشهري وأرقام الإعلانات بيستبعدوا الطلبات المعلّمة تجريبية في `rive_orders`.",
+        "height": 380,
+        "width": 600
+      },
+      "id": "661522d3-c4af-4fad-83b9-ec4ba70b7ddf",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -380
+      ]
+    }
+  ],
+  "connections": {
+    "مدخل: طلب إرسال": {
+      "main": [
+        [
+          {
+            "node": "قرار البوابة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قرار البوابة": {
+      "main": [
+        [
+          {
+            "node": "في تنبيه؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تسليم لـ P1-05 (موزّع التنبيهات)": {
+      "main": [
+        [
+          {
+            "node": "النتيجة للمستدعي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "في تنبيه؟": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "النتيجة للمستدعي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp113"
+}

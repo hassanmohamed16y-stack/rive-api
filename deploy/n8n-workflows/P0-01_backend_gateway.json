@@ -1,0 +1,551 @@
+{
+  "name": "P0-01 | بوابة الباك إند (داخلي)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rive-gw",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "3cdb34da-3534-5b80-aca3-27f8e05334b3",
+      "name": "Webhook (rive-gw، داخلي)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "c54bec84-a500-58f5-a118-d089f8891c5f"
+    },
+    {
+      "parameters": {
+        "jsCode": "// P0-01 | بوابة الباك إند: الـ Code nodes ماعندهاش أسرار، فبتكلّمنا إحنا، واحنا بنستخدم الـ credentials.\n// مقفولة على الجهاز نفسه (127.0.0.1) وعلى مسارات الباك إند (/api/v1/agent) وBosta بس.\nconst j = $input.first().json;\nconst b = (j.body && typeof j.body === 'object') ? j.body : {};\nconst host = String((j.headers || {}).host || '').toLowerCase();\nconst bad = (why) => [{ json: { ok: false, statusCode: 403, body: { error: why } } }];\nif (!/^(127\\.0\\.0\\.1|localhost)(:\\d+)?$/.test(host)) return bad('not_local');\nif ((j.headers || {})['x-forwarded-for'] || (j.headers || {})['x-forwarded-host']) return bad('via_proxy');\nconst target = String(b.target || '');\nconst method = String(b.method || 'GET').toUpperCase();\nconst path = String(b.path || '');\nif (!['rive', 'bosta'].includes(target)) return bad('bad_target');\nif (!['GET', 'POST'].includes(method)) return bad('bad_method');\nif (!/^\\/[A-Za-z0-9_\\-.\\/:%@=&?+,]*$/.test(path) || path.includes('..') || path.includes('//') || path.length > 500) return bad('bad_path');\nif (target === 'bosta' && !/^\\/(cities|deliveries)(\\/|\\?|$)/.test(path)) return bad('bad_path');\nconst qs = {};\nfor (const [k, v] of Object.entries(b.qs && typeof b.qs === 'object' ? b.qs : {})) { if (v !== undefined && v !== null && ['string', 'number', 'boolean'].includes(typeof v)) qs[k] = String(v); }\nconst headers = {};\nfor (const [k, v] of Object.entries(b.headers && typeof b.headers === 'object' ? b.headers : {})) {\n  const lk = k.toLowerCase();\n  if (lk === 'idempotency-key' && typeof v === 'string' && v.length <= 200) headers['Idempotency-Key'] = v;\n}\nconst hasBody = method === 'POST' && b.body !== undefined && b.body !== null;\nreturn [{ json: { ok: true, target, method, path, qs, headers, hasBody, reqBody: hasBody ? b.body : null } }];\n"
+      },
+      "id": "d621e0e5-ba9d-5917-bc17-1e9cd4c72ede",
+      "name": "فحص الطلب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "8de87631-14e5-5ba7-830a-ba777f2146ff",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "52a5182d-833b-54dd-8f31-69605abb183c",
+      "name": "الطلب سليم؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "710af03c-8a43-5d9d-bdd7-652682b6507d",
+              "leftValue": "={{ $json.target }}",
+              "rightValue": "bosta",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "09c3fb62-4633-54c7-a5d6-4632c1d537a5",
+      "name": "Bosta؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "b0e4c8a9-f7a7-546c-ae36-bf7ba9664e0a",
+              "leftValue": "={{ $json.hasBody }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8615c245-9ae9-5975-9ca3-c7c8ff1df4e0",
+      "name": "Bosta فيه body؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "d837061c-f485-5d76-bda9-00b004e8095d",
+              "leftValue": "={{ $json.hasBody }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a8729999-c530-5f2a-a57a-9b6d5c308f96",
+      "name": "الباك إند فيه body؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $env.RIVE_API_URL }}/api/v1/agent{{ $json.path }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.qs) }}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($json.headers) }}",
+        "sendBody": false,
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "f6adaf2a-94dc-5e0e-b3ed-8a2d9ace439c",
+      "name": "الباك إند GET",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivAgentTok1",
+          "name": "Rive agent token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $env.RIVE_API_URL }}/api/v1/agent{{ $json.path }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.qs) }}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($json.headers) }}",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.reqBody) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "c0e6d788-d224-556b-81d5-e4d1edfd79b1",
+      "name": "الباك إند POST",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivAgentTok1",
+          "name": "Rive agent token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $env.BOSTA_API_BASE }}{{ $json.path }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.qs) }}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($json.headers) }}",
+        "sendBody": false,
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "7e13e5df-8904-5ee4-b9be-f5a5ad2e4b9d",
+      "name": "Bosta GET",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        80
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivBostaKey1",
+          "name": "Bosta API key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $env.BOSTA_API_BASE }}{{ $json.path }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.qs) }}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($json.headers) }}",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.reqBody) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "c19c1e41-50ff-53b8-9f77-b87061d4358d",
+      "name": "Bosta POST",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        -20
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivBostaKey1",
+          "name": "Bosta API key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nreturn [{ json: { statusCode: Number(r.statusCode) || 502, body: r.body === undefined ? null : r.body } }];\n"
+      },
+      "id": "a30eee31-e3fd-5cd3-813b-be29b57b3062",
+      "name": "شكل الرد",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ statusCode: $json.statusCode, body: $json.body }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "42934e02-cfd3-52c6-85d2-887540f526b2",
+      "name": "رد",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1340,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P0-01 | بوابة الباك إند (داخلي)\nالـ Code nodes ماعندهاش مفاتيح (N8N_BLOCK_ENV_ACCESS_IN_NODE=true)، فبتكلّم الرابط ده على نفس الجهاز، وهو اللي بيحط المفتاح من الـ credentials.\n* بيرفض أي طلب مش جاي من 127.0.0.1 أو جاي عن طريق بروكسي، ومسار غير `/api/v1/agent` للباك إند أو `/cities` `/deliveries` لـ Bosta.\n* Caddy بيرجّع 404 لـ `/webhook/rive-gw` من الإنترنت (مكرر للأمان).\n* لازم Published قبل أي workflow تاني.",
+        "height": 260,
+        "width": 520
+      },
+      "id": "6053feda-e745-5e44-b29d-6c6369de3c80",
+      "name": "ملاحظة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -140
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (rive-gw، داخلي)": {
+      "main": [
+        [
+          {
+            "node": "فحص الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص الطلب": {
+      "main": [
+        [
+          {
+            "node": "الطلب سليم؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "الطلب سليم؟": {
+      "main": [
+        [
+          {
+            "node": "Bosta؟",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "شكل الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bosta؟": {
+      "main": [
+        [
+          {
+            "node": "Bosta فيه body؟",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "الباك إند فيه body؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bosta فيه body؟": {
+      "main": [
+        [
+          {
+            "node": "Bosta POST",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bosta GET",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "الباك إند فيه body؟": {
+      "main": [
+        [
+          {
+            "node": "الباك إند POST",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "الباك إند GET",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "الباك إند GET": {
+      "main": [
+        [
+          {
+            "node": "شكل الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "الباك إند POST": {
+      "main": [
+        [
+          {
+            "node": "شكل الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bosta GET": {
+      "main": [
+        [
+          {
+            "node": "شكل الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bosta POST": {
+      "main": [
+        [
+          {
+            "node": "شكل الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "شكل الرد": {
+      "main": [
+        [
+          {
+            "node": "رد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp001"
+}

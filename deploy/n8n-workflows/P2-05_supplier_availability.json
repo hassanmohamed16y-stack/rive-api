@@ -1,0 +1,104 @@
+{
+  "name": "P2-05 | سؤال المورد عن النافد",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 3
+            }
+          ]
+        }
+      },
+      "id": "10f7e2f0-0459-4b8b-812a-dac0e730ab52",
+      "name": "كل 3 ساعات",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// P2-05: أصناف نفدت. بيجهّز لك سؤال جاهز تنسخيه للمورد: \"المقاسات دي متاحة عندك؟\".\n// مابيبعت للمورد لوحده، ومفيش أزرار. بيتنبّه لما صنف جديد ينفد (والقايمة اللي بتتبعت فيها كل النافد حاليًا).\nconst SRC = 'P2-05';\nconst alert = (code, ref, text) => ({ json: { alert_source: SRC, alert_code: code, alert_ref: String(ref), text } });\nconst rive = path => __gw('rive', 'GET', path);\n// RIV-REV-041/043: the agent feeds are paged (next_cursor). Read EVERY page; any failed page or an unfinished walk gives null so\n// the workflow raises its own \"could not read\" alert instead of reporting numbers computed from the first page only.\nconst riveAll = async (path) => {\n  const rows = [];\n  let cursor;\n  for (let page = 0; page < 60; page++) {\n    const r = await rive(path + (cursor ? (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(cursor) : ''));\n    if (r.statusCode !== 200 || !r.body || !Array.isArray(r.body.data)) return null;\n    rows.push(...r.body.data);\n    if (!r.body.has_more || !r.body.next_cursor) return rows;\n    cursor = r.body.next_cursor;\n  }\n  return null;\n};\nconst egp = p => (Math.round(Number(p) || 0) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });\nconst cairoDay = () => new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Africa/Cairo' });\nconst sd = $getWorkflowStaticData('global');\nconst label = (p, v) => `${p.name} - ${v.sku}${v.size ? ' (' + v.size + ')' : ''}`;\nconst loadProducts = async () => {\n  const all = await riveAll('/products');\n  if (all === null) return null;\n  return all.filter(p => p && (p.status === 'ACTIVE' || p.status === 'PUBLISHED'));\n};\nconst products = await loadProducts();\nif (products === null) return [alert('HOLD_SUPPLIER_UNAVAILABLE', 'products', '🟡 ماقدرتش أقرا المخزون من الموقع. فحص النافد اتأجل.')];\nconst out0 = [];\nfor (const p of products) for (const v of (p.variants || [])) {\n  if (v.available !== false && (Number(v.stock) || 0) <= 0) out0.push({ p, v });\n}\nconst keys = out0.map(n => n.v.sku);\nconst prev = new Set(sd.keys || []);\nsd.keys = keys;\nif (!out0.length || !keys.some(k => !prev.has(k))) return [];\nconst lines = out0.slice(0, 25).map(n => `• ${label(n.p, n.v)}`);\nreturn [alert('SUPPLIER_AVAILABILITY_ASK', 'soldout', '💬 أصناف نفدت من المخزون:\\n' + lines.join('\\n') + (out0.length > 25 ? `\\n... و${out0.length - 25} صنف تاني` : '') +\n  '\\n\\nسؤال جاهز للمورد (انسخيه):\\nأهلاً، هل المتاح عندكم دلوقتي من الأصناف دي؟ وبكام؟\\n(مابتبعتش لوحدها.)')];\n"
+      },
+      "id": "453a4209-164e-4e93-a473-e5d2db124a8a",
+      "name": "فحص النافد",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "64b66eda-4a63-4a51-90ab-359a3064225d",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P2-05 | سؤال المورد عن النافد\nكل 3 ساعات: لو صنف نفد بيجهّز لك سؤال جاهز تنسخيه للمورد. مابيبعتش للمورد لوحده.",
+        "height": 260,
+        "width": 520
+      },
+      "id": "582187d3-6209-416f-aa29-94034efd2d01",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "كل 3 ساعات": {
+      "main": [
+        [
+          {
+            "node": "فحص النافد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص النافد": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp205"
+}

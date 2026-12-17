@@ -1,0 +1,315 @@
+{
+  "name": "P1-03 | تأكيد الدفع",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "720adde3-554e-483e-b6e1-985dd8dff370",
+      "name": "مدخل من P1-01",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "notes": "أحداث payment.succeeded / payment.failed بتوصل هنا من P1-01.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// يرتّب حدث الدفع (payment.succeeded / payment.failed) من الباك إند.\nreturn $input.all().map(i => {\n  const ev = i.json.body || {};\n  const d = ev.data || {};\n  const o = d.order || {};\n  const ok = (ev.type === 'payment.succeeded' || ev.type === 'payment.failed') && !!o.order_id;\n  return { json: {\n    valid: ok,\n    event_id: ev.event_id || null,\n    event_type: ev.type || null,\n    is_test: ev.test === true,\n    order_id: o.order_id || null,\n    order_number: o.order_number || null,\n    provider: d.provider || null,\n    amount_piasters: Number.isFinite(Number(d.amount_piasters)) ? Number(d.amount_piasters) : null,\n    failure_code: d.failure_code || null,\n  } };\n});\n"
+      },
+      "id": "379254cd-97ed-4676-a10f-f8dce63a68ad",
+      "name": "ترتيب حدث الدفع",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.RIVE_API_URL }}/api/v1/agent/orders/{{ $json.order_id }}",
+        "options": {
+          "timeout": 10000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "47427c8c-4f2b-4b40-b719-23587c65b5c9",
+      "name": "جلب الطلب من الباك إند",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "notes": "بيسأل الباك إند (عن طريق شبكة السيرفر الداخلية) عن حالة الطلب الحقيقية. لو الطلب مش موجود بيكمل وبيتعلّم شاذ.",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivAgentTok1",
+          "name": "Rive agent token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// يقارن حدث الدفع بحالة الطلب الحقيقية في الباك إند. الباك إند هو اللي بيغيّر الحالة؛ هنا مراقبة بس.\nconst prepared = $('ترتيب حدث الدفع').all();\nreturn $input.all().map((it, idx) => {\n  const p = (prepared[idx] || prepared[0]).json;\n  const order = it.json && it.json.order_id ? it.json : null;   // لو الطلب مش موجود، الـ HTTP بيرجّع خطأ\n  const out = (verdict, reason) => ({ json: { ...p, verdict, reason, anomaly: verdict !== 'OK' && verdict !== 'SKIPPED' } });\n  if (!p.valid) return out('SKIPPED', 'حدث دفع غير سليم');\n  if (!order) return out('ANOMALY_ORDER_NOT_FOUND', 'حدث دفع لطلب مش موجود');\n  const cancelled = ['CANCELLED', 'EXPIRED'].includes(order.backend_status);\n  if (p.event_type === 'payment.succeeded') {\n    if (order.payment_status !== 'PAID' && order.payment_status !== 'REFUNDED') {\n      return out('ANOMALY_NOT_MARKED_PAID', 'الدفع نجح بس حالة الدفع في الطلب: ' + order.payment_status);\n    }\n    if (p.amount_piasters !== null && p.amount_piasters !== order.total_piasters) {\n      return out('ANOMALY_AMOUNT_MISMATCH', 'المبلغ المدفوع ' + (p.amount_piasters / 100) + ' جنيه والمطلوب ' + (order.total_piasters / 100));\n    }\n    if (cancelled) return out('ANOMALY_PAID_BUT_CANCELLED', 'اتدفع على طلب ' + order.backend_status);\n    return out('OK', 'الدفع سليم ومطابق');\n  }\n  if (order.payment_status === 'PAID') return out('ANOMALY_FAILED_BUT_PAID', 'جه فشل دفع والطلب متعلّم مدفوع');\n  return out('OK', 'فشل دفع عادي (كود ' + (p.failure_code || '?') + ')');\n});\n"
+      },
+      "id": "158d95b7-af1e-424b-82c6-b5059a46a722",
+      "name": "مقارنة بحالة الطلب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ],
+      "notes": "الحالة والمبلغ لازم يطابقوا حدث الدفع. أي اختلاف = شاذ.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.anomaly }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "1a54b038-d5ee-4c2c-8f5a-cc1c3bfbfe54",
+      "name": "فيه شذوذ؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// نص الملاحظة اللي هتظهر في لوحة الأدمن على الطلب.\nreturn $input.all().map(i => ({ json: {\n  ...i.json,\n  note_text: '⚠️ مراقب الدفع (P1-03): ' + i.json.reason + (i.json.is_test ? ' [حدث تجريبي]' : ''),\n  idem_key: 'p103-' + String(i.json.event_id || '').replace(/[^A-Za-z0-9._:-]/g, '_'),\n} }));\n"
+      },
+      "id": "288a9d88-0153-4638-80bc-d3a819d77439",
+      "name": "تجهيز نص الملاحظة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.RIVE_API_URL }}/api/v1/agent/orders/{{ $json.order_id }}/notes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.idem_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.note_text }) }}",
+        "options": {
+          "timeout": 10000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "c30b33cb-e978-4f39-bca8-6174ed5290c1",
+      "name": "كتابة ملاحظة على الطلب",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        200
+      ],
+      "notes": "بتظهر الملاحظة في لوحة الأدمن على الطلب بعلامة [AI]. مفيش رسالة تليجرام.",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivAgentTok1",
+          "name": "Rive agent token"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "daab0f9e-550e-4a1b-b10d-c4c5a3b92117",
+      "name": "دفع سليم (متسجّل في التنفيذ)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        420
+      ],
+      "notes": "مفيش حاجة تتعمل. بيتسجل في سجل التنفيذات.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "content": "## P1-03 | مراقب الدفع\nالباك إند هو اللي بيأكد الدفع من Paymob ويغيّر حالة الطلب. الـ workflow ده بيراقب بصمت: بعد كل حدث دفع بيسأل الباك إند عن الطلب ويتأكد إن الحالة والمبلغ مطابقين.\n\n**لو فيه شذوذ:** (مبلغ مختلف، دفع على طلب ملغي، دفع مش متسجل، فشل على طلب مدفوع، طلب مش موجود) بيسيب ملاحظة [AI] على الطلب في لوحة الأدمن.\n\n**مش بيغيّر أي حالة ولا بيحرّك فلوس.**\n**مفيش رسالة تليجرام** (الباك إند بيبعت إشعار الدفع).",
+        "height": 300,
+        "width": 560
+      },
+      "id": "5bb776b5-0e00-4a8e-82a7-00d886e2950f",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// بيحوّل شذوذ الدفع لتنبيه على موزّع التنبيهات (P1-05). الباك اند بيبعت رسالة الدفع العادية؛ ده للشاذ بس.\nconst MAP = {\n  ANOMALY_ORDER_NOT_FOUND: 'HOLD_ORPHAN_PAYMENT',\n  ANOMALY_AMOUNT_MISMATCH: 'HOLD_AMOUNT_MISMATCH',\n  ANOMALY_PAID_BUT_CANCELLED: 'HOLD_ORDER_CANCELLED',\n  ANOMALY_NOT_MARKED_PAID: 'HOLD_UNEXPECTED_STATE',\n  ANOMALY_FAILED_BUT_PAID: 'HOLD_UNEXPECTED_STATE',\n};\nconst a = $('تجهيز نص الملاحظة').first().json;\nreturn [{ json: {\n  alert_source: 'P1-03',\n  alert_code: MAP[a.verdict] || 'HOLD_UNEXPECTED_STATE',\n  alert_ref: String(a.order_number || a.order_id || '-'),\n  text: a.reason + (a.is_test ? ' [حدث تجريبي]' : ''),\n} }];"
+      },
+      "id": "619ab3e5-1495-4a86-985b-f5539e1d126b",
+      "name": "تجهيز تنبيه لـ P1-05",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "9fd9af4e-942a-4485-88a6-bae31da159a4",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1820,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "مدخل من P1-01": {
+      "main": [
+        [
+          {
+            "node": "ترتيب حدث الدفع",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ترتيب حدث الدفع": {
+      "main": [
+        [
+          {
+            "node": "جلب الطلب من الباك إند",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "جلب الطلب من الباك إند": {
+      "main": [
+        [
+          {
+            "node": "مقارنة بحالة الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "مقارنة بحالة الطلب": {
+      "main": [
+        [
+          {
+            "node": "فيه شذوذ؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فيه شذوذ؟": {
+      "main": [
+        [
+          {
+            "node": "تجهيز نص الملاحظة",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "دفع سليم (متسجّل في التنفيذ)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز نص الملاحظة": {
+      "main": [
+        [
+          {
+            "node": "كتابة ملاحظة على الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "كتابة ملاحظة على الطلب": {
+      "main": [
+        [
+          {
+            "node": "تجهيز تنبيه لـ P1-05",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز تنبيه لـ P1-05": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp103"
+}

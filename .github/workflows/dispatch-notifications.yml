@@ -1,0 +1,40 @@
+# Sends due customer notifications (the notification outbox) by calling the internal endpoint.
+# Manual only: there is NO schedule here. On the VPS the cron container does this every 2 minutes (deploy/docker-compose.lite.yml), and Caddy
+# answers 404 for /api/v1/internal/* from the internet, so this workflow can only reach a backend whose internal routes are reachable from
+# GitHub (not the current VPS). It exists for such an environment and for a manual, logged run. To schedule it later, add:
+#   schedule: - cron: '*/5 * * * *'
+# Requires the repository secrets API_BASE_URL and INTERNAL_CRON_SECRET (the same ones the other internal-job workflows use). No new secret.
+
+name: Dispatch notifications
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dispatch-notifications
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Call the internal notifications dispatch endpoint
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          INTERNAL_CRON_SECRET: ${{ secrets.INTERNAL_CRON_SECRET }}
+        run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$INTERNAL_CRON_SECRET" ]; then
+            echo "API_BASE_URL / INTERNAL_CRON_SECRET are not configured for this repository" >&2
+            exit 1
+          fi
+          # The answer holds counts only (claimed / sent / retried / failed / unknown): no phone number, no message text.
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            --request POST \
+            --header "x-internal-cron-secret: ${INTERNAL_CRON_SECRET}" \
+            "${API_BASE_URL%/}/api/v1/internal/notifications/dispatch"

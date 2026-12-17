@@ -1,0 +1,495 @@
+{
+  "name": "P1-12 | الأمان والتحكم",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "5c55d9a6-61e1-4b19-9282-44744853145a",
+      "name": "مدخل من P1-01",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ],
+      "notes": "حدث admin.login من P1-01.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_known_admins"
+        },
+        "returnAll": true
+      },
+      "id": "551f26d6-efef-4412-93c1-5bdb6db46a1a",
+      "name": "قراءة الأدمنز المعروفين",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        200
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_admin_logins"
+        },
+        "returnAll": true
+      },
+      "id": "8d2dacd8-6b7d-4f68-a835-c1d875d855d5",
+      "name": "قراءة سجل الدخول",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        200
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// فحص حدث admin.login: أدمن مش معروف 🔴، محاولات فاشلة متكررة 🔴، IP جديد لأدمن معروف 🟡.\n// الأدمن المعروف بيتسجّل تلقائي أول مرة بس (لما جدول rive_known_admins يكون فاضي)، بعد كده أي أدمن تاني = 🔴.\nconst FAIL_LIMIT = 3;          // عدد المحاولات الفاشلة اللي تعمل 🔴\nconst FAIL_WINDOW_MIN = 30;    // خلال كام دقيقة\nconst str = v => typeof v === 'string' && v.length > 0;\nconst ev = ($('مدخل من P1-01').first().json || {}).body || {};\nconst d = ev.data || {};\nconst tag = ev.test === true ? ' [حدث تجريبي]' : '';\nconst known = $('قراءة الأدمنز المعروفين').all().map(i => i.json).filter(r => r && str(r.admin_id));\nconst logins = $input.all().map(i => i.json).filter(r => r && str(r.login_key));\nconst adminId = str(d.admin_id) ? d.admin_id : null;\nconst ip = str(d.ip) ? d.ip : 'unknown';\nconst now = new Date();\nconst nowIso = now.toISOString();\nconst alerts = [];\nconst alert = (code, ref, text) => alerts.push({ alert_source: 'P1-12', alert_code: code, alert_ref: ref, text: text + tag });\nif (ev.type !== 'admin.login' || !adminId) {\n  return [{ json: { skip: true, alerts: [], register_admin: null, login_row: null } }];\n}\nconst short = adminId.slice(0, 8);\nlet register = null;\nlet isKnown = known.some(r => r.admin_id === adminId);\nif (!isKnown && known.length === 0 && d.success === true) {\n  register = { admin_id: adminId, label: 'أول أدمن اتسجل تلقائي' };\n  isKnown = true;\n  alert('SECURITY_NEW_LOGIN_LOCATION', 'admin:' + short, 'أول دخول أدمن اتسجل كأدمن معروف (' + short + ') من IP ' + ip + '. لو مش إنتي، شيليه من جدول rive_known_admins وغيّري الباسورد.');\n}\nconst key = adminId + '|' + ip;\nconst row = logins.find(r => r.login_key === key) || null;\nlet fails = row && Number(row.fails) > 0 ? Number(row.fails) : 0;\nlet firstFail = row && str(row.first_fail_at) ? row.first_fail_at : '';\nlet okAt = row && str(row.ok_at) ? row.ok_at : '';\nif (!isKnown) {\n  alert('SECURITY_UNKNOWN_ADMIN_LOGIN', 'admin:' + short, (d.success === true ? 'دخول ناجح' : 'محاولة دخول') + ' بأدمن مش في القائمة المعروفة (' + short + ') من IP ' + ip);\n}\nif (d.success === true) {\n  if (isKnown && !register && !okAt && ip !== 'unknown') {\n    alert('SECURITY_NEW_LOGIN_LOCATION', 'admin:' + short + '|' + ip, 'دخول أدمن معروف (' + short + ') من IP جديد: ' + ip);\n  }\n  okAt = nowIso; fails = 0; firstFail = '';\n} else {\n  const inWindow = firstFail && (now - new Date(firstFail)) < FAIL_WINDOW_MIN * 60000;\n  if (!inWindow) { fails = 0; firstFail = nowIso; }\n  fails += 1;\n  if (fails >= FAIL_LIMIT) {\n    alert('POSSIBLE_ATTACK', 'admin:' + short + '|' + ip, fails + ' محاولات دخول فاشلة على الأدمن (' + short + ') من IP ' + ip + ' خلال ' + FAIL_WINDOW_MIN + ' دقيقة');\n  }\n}\nreturn [{ json: { skip: false, alerts, register_admin: register,\n  login_row: { login_key: key, admin_id: adminId, ip, fails, first_fail_at: firstFail, ok_at: okAt, last_at: nowIso } } }];\n"
+      },
+      "id": "e734145d-d344-4ff5-9236-93f261ebd4f9",
+      "name": "فحص دخول الأدمن",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "616d7812-410a-4948-9e07-0939e25eba4d",
+              "leftValue": "={{ !!$json.register_admin }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d4c84567-b6d8-4ca8-aeb3-2b943e0c2f31",
+      "name": "أدمن أول؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_known_admins"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "admin_id": "={{ $('فحص دخول الأدمن').first().json.register_admin.admin_id }}",
+            "label": "={{ $('فحص دخول الأدمن').first().json.register_admin.label }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "519c0094-bc95-424f-8d17-0ad6101e8e13",
+      "name": "تسجيل أدمن معروف",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "4b2b8146-5878-4881-b32d-81457a2bcb95",
+              "leftValue": "={{ $('فحص دخول الأدمن').first().json.skip }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c75ed141-988b-4f48-a343-a64e240040c0",
+      "name": "نتجاوز الحفظ؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_admin_logins"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "login_key",
+              "condition": "eq",
+              "keyValue": "={{ $('فحص دخول الأدمن').first().json.login_row.login_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "login_key": "={{ $('فحص دخول الأدمن').first().json.login_row.login_key }}",
+            "admin_id": "={{ $('فحص دخول الأدمن').first().json.login_row.admin_id }}",
+            "ip": "={{ $('فحص دخول الأدمن').first().json.login_row.ip }}",
+            "fails": "={{ $('فحص دخول الأدمن').first().json.login_row.fails }}",
+            "first_fail_at": "={{ $('فحص دخول الأدمن').first().json.login_row.first_fail_at }}",
+            "ok_at": "={{ $('فحص دخول الأدمن').first().json.login_row.ok_at }}",
+            "last_at": "={{ $('فحص دخول الأدمن').first().json.login_row.last_at }}"
+          },
+          "matchingColumns": [
+            "login_key"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "b65b1c69-e7cf-4dbc-a705-821bc22fd3b6",
+      "name": "حفظ سجل الدخول",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1820,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// يطلّع تنبيه لكل نتيجة فحص (لو مفيش، مفيش حاجة بتتبعت).\nconst r = $('فحص دخول الأدمن').first().json;\nreturn (r.alerts || []).map(a => ({ json: a }));\n"
+      },
+      "id": "209d6d95-8f32-42ac-81d8-e3ef2bd7a4e5",
+      "name": "تجهيز التنبيهات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "c04218cb-2cd4-457d-a996-137e673b8f94",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "15bbc381-e997-4985-bf03-9cbcd24cefc0",
+      "name": "كل يوم 9 الصبح",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_tokens"
+        },
+        "returnAll": true
+      },
+      "id": "72e6f17e-5963-4f4d-81ed-982b07d7e425",
+      "name": "قراءة جدول الـ Tokens",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        700
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// فحص انتهاء الـ Tokens من جدول rive_tokens (name, expires_at بصيغة YYYY-MM-DD، note).\n// الجدول فاضي = مفيش تنبيهات. مفيش تواريخ متخمّنة.\nconst WARN_DAYS = 7;\nconst str = v => typeof v === 'string' && v.trim().length > 0;\nconst now = new Date();\nconst out = [];\nfor (const i of $input.all()) {\n  const r = i.json || {};\n  if (!str(r.name)) continue;\n  const exp = str(r.expires_at) ? new Date(r.expires_at.trim() + (r.expires_at.trim().length <= 10 ? 'T23:59:59+02:00' : '')) : null;\n  if (!exp || isNaN(exp)) {\n    out.push({ json: { alert_source: 'P1-12', alert_code: 'SECURITY_TOKEN_EXPIRING', alert_ref: 'token:' + r.name, text: 'تاريخ انتهاء الـ Token \"' + r.name + '\" ناقص أو مش مفهوم (استخدمي YYYY-MM-DD)' } });\n    continue;\n  }\n  const days = Math.floor((exp - now) / 86400000);\n  if (exp < now) out.push({ json: { alert_source: 'P1-12', alert_code: 'SECURITY_TOKEN_EXPIRED', alert_ref: 'token:' + r.name, text: 'الـ Token \"' + r.name + '\" انتهى يوم ' + r.expires_at + (str(r.note) ? ' — ' + r.note : '') } });\n  else if (days <= WARN_DAYS) out.push({ json: { alert_source: 'P1-12', alert_code: 'SECURITY_TOKEN_EXPIRING', alert_ref: 'token:' + r.name, text: 'الـ Token \"' + r.name + '\" هينتهي بعد ' + days + ' يوم (' + r.expires_at + ')' + (str(r.note) ? ' — ' + r.note : '') } });\n}\nreturn out;\n"
+      },
+      "id": "e186def7-4e0d-4e28-a467-240e3f64bd94",
+      "name": "فحص انتهاء الـ Tokens",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "83b25bb4-6067-4477-8080-63e0b7614683",
+      "name": "تسليم لـ P1-05 (Tokens)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        780,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P1-12 | الأمان والتحكم\n\n**1) دخول الأدمن** (من P1-01، حدث admin.login):\n- 🔴 أدمن مش في جدول rive_known_admins\n- 🔴 3 محاولات فاشلة أو أكتر من نفس الـIP خلال 30 دقيقة\n- 🟡 أدمن معروف من IP جديد\n- أول أدمن بيدخل بيتسجّل تلقائي (لما الجدول فاضي) وبيجيلك تنبيه 🟡. بعدها أي أدمن تاني = 🔴.\n- إشعار تليجرام العادي للدخول الباك اند بيبعته بنفسه.\n\n**2) انتهاء الـTokens** (كل يوم 9 الصبح): من جدول rive_tokens (name، expires_at بصيغة YYYY-MM-DD، note). منتهي 🔴، باقي 7 أيام أو أقل 🟡. الجدول فاضي = مفيش حاجة. ضيفي هنا بس التوكنز اللي تعرفي تاريخ انتهائها فعلًا.\n\n**مؤجّل:** أوامر تليجرام (اوقف/شغل المتجر والبوت) ومفتاح الغياب: محتاجين إضافة في الباك إند وقرارات منك.",
+        "height": 420,
+        "width": 600
+      },
+      "id": "975a2dc1-bd69-4865-9a9e-52ca5d6a2f99",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -420
+      ]
+    }
+  ],
+  "connections": {
+    "مدخل من P1-01": {
+      "main": [
+        [
+          {
+            "node": "قراءة الأدمنز المعروفين",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة الأدمنز المعروفين": {
+      "main": [
+        [
+          {
+            "node": "قراءة سجل الدخول",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة سجل الدخول": {
+      "main": [
+        [
+          {
+            "node": "فحص دخول الأدمن",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص دخول الأدمن": {
+      "main": [
+        [
+          {
+            "node": "أدمن أول؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تسجيل أدمن معروف": {
+      "main": [
+        [
+          {
+            "node": "نتجاوز الحفظ؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حفظ سجل الدخول": {
+      "main": [
+        [
+          {
+            "node": "تجهيز التنبيهات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز التنبيهات": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "كل يوم 9 الصبح": {
+      "main": [
+        [
+          {
+            "node": "قراءة جدول الـ Tokens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة جدول الـ Tokens": {
+      "main": [
+        [
+          {
+            "node": "فحص انتهاء الـ Tokens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص انتهاء الـ Tokens": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (Tokens)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "أدمن أول؟": {
+      "main": [
+        [
+          {
+            "node": "تسجيل أدمن معروف",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "نتجاوز الحفظ؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "نتجاوز الحفظ؟": {
+      "main": [
+        [
+          {
+            "node": "تجهيز التنبيهات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "حفظ سجل الدخول",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp112"
+}

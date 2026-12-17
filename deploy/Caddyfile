@@ -1,0 +1,105 @@
+{
+	email {$ACME_EMAIL}
+	# The client address behind Cloudflare: CF-Connecting-IP is believed ONLY when the TCP peer is a Cloudflare range
+	# (so a direct client cannot choose its own address). Without Cloudflare nothing changes: client_ip is the peer.
+	# Keep in sync with https://www.cloudflare.com/ips/ (same list in the three Caddyfiles; a test compares them).
+	servers {
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+		# A client must finish its request headers quickly (slow-connection abuse); uploads are not cut: no read_body limit here.
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# Nobody else may embed our pages in a frame (clickjacking of the dashboard / checkout).
+		X-Frame-Options SAMEORIGIN
+		Content-Security-Policy "frame-ancestors 'self'"
+		-Server
+	}
+}
+
+# الأدمن والـAPI وn8n مش مفروض يظهروا في جوجل خالص.
+(noindex) {
+	# Meta's link checker (WhatsApp Business onboarding) must see a normal page.
+	@notmeta not header_regexp User-Agent (?i)(facebookexternalhit|meta-externalagent|facebot)
+	header @notmeta X-Robots-Tag "noindex, nofollow"
+}
+
+# Same policy as Caddyfile.web (P2-F-001 / P2b-S3-017): the dashboard page's own CSP (script-src 'self') is a <meta> tag built into
+# index.html; this adds what a <meta> cannot set. HSTS and nosniff come from (common).
+(admin_security) {
+	header {
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+		Permissions-Policy "camera=(self), clipboard-write=(self), fullscreen=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), display-capture=(), screen-wake-lock=(), xr-spatial-tracking=(), browsing-topics=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+	}
+}
+
+{$DOMAIN} {
+	import common
+	# The shop takes small form posts only; the API site below allows the large (image upload) bodies.
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy store:3000
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+admin.{$DOMAIN} {
+	import common
+	import admin_security
+	import noindex
+	# The admin site only serves static files; its API calls go to api.<domain>.
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy admin:8080
+}
+
+api.{$DOMAIN} {
+	import common
+	import noindex
+	request_body {
+		max_size 20MB
+	}
+	# مسارات المهام الداخلية بتتنادى من جوه السيرفر بس (خدمة cron)، مش من الإنترنت.
+	@internal path /api/v1/internal/*
+	respond @internal 404
+	# Agent API: called by n8n from inside the server (http://backend:3000), never from the internet (P2-D-002).
+	@agent path /api/v1/agent/*
+	respond @agent 404
+	reverse_proxy backend:3000
+}
+
+n8n.{$DOMAIN} {
+	import common
+	import noindex
+	# The editor is served only to an allow-list (VPN / owner IP). Webhooks stay reachable: they are signed (HMAC) and the backend and
+	# Bosta call them. Empty list = nobody (fail closed); set N8N_UI_ALLOWED_IPS in deploy/.env, e.g. "203.0.113.7 198.51.100.0/24".
+	# P0-01 (the in-n8n gateway that holds the credentials) is for workflows on the same machine only. It also refuses any request that
+	# arrives with a foreign Host or a proxy header, but it is never reachable from the internet at all.
+	@internal_gateway path /webhook/rive-gw /webhook/rive-gw/* /webhook-test/rive-gw /webhook-test/rive-gw/*
+	respond @internal_gateway 404
+	@ui_blocked {
+		not path /webhook/* /webhook-waiting/* /healthz
+		not client_ip {$N8N_UI_ALLOWED_IPS:127.0.0.1}
+	}
+	respond @ui_blocked 403
+	request_body {
+		max_size 5MB
+	}
+	reverse_proxy n8n:5678
+}

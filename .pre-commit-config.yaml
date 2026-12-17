@@ -1,0 +1,6 @@
+# Install once: pip install pre-commit && pre-commit install      (blocks a commit that contains a key, token or password)
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.28.0
+    hooks:
+      - id: gitleaks

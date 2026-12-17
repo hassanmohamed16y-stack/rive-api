@@ -1,0 +1,12 @@
+{
+  "contract": "GET /products query (F-11)",
+  "note": "The same file lives in rive-backend/contracts and rive-store/contracts. Backend tests prove ListProductsQueryDto and product-sort.ts match it; Store tests prove lib/api.ts matches it; the Store test also compares both copies when the Backend checkout is next to it.",
+  "queryKeys": ["category", "collection", "hasDiscount", "inStockOnly", "isFeatured", "limit", "maxPrice", "minPrice", "page", "search", "sortBy", "sortOrder"],
+  "sortBy": ["createdAt", "price", "name", "displayOrder"],
+  "sortOrder": ["asc", "desc"],
+  "rules": {
+    "sortOrderRequiresSortBy": true,
+    "unknownSortValue": "400",
+    "unknownQueryKey": "400"
+  }
+}

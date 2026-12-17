@@ -1,0 +1,17 @@
+{
+  "note": "product-list is shared with rive-store; api-routes and admin-semantics are shared with rive-admin (its e2e/contract.json and e2e/admin-semantics.contract.json are byte-identical copies). version changes whenever content changes; sha256 is the hash of the file at that version. Tests in every repo fail when a file and this manifest disagree.",
+  "contracts": {
+    "product-list.contract.json": {
+      "version": 2,
+      "sha256": "b7dd4e451dcd51f42845bcd6f22d7a05bcb64a35988c3c96da8137062ba5738d"
+    },
+    "api-routes.contract.json": {
+      "version": 21,
+      "sha256": "7a4ee7b2a6f37d52cc5dc4bc6287302f7827f0ed02598b5efd79944e21891731"
+    },
+    "admin-semantics.contract.json": {
+      "version": 1,
+      "sha256": "5207ea1ae9b4bec7b89eb2b24a20f6dfdef2c352d21441ce5d87cdc881807a43"
+    }
+  }
+}

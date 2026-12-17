@@ -1,0 +1,105 @@
+# Daily encrypted backup of the production database (Neon) kept as a private
+# GitHub Actions artifact for 30 days. Also runs by hand from the Actions tab.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   PRODUCTION_DATABASE_URL  direct (non-pooled) Neon URL
+#   BACKUP_PASSPHRASE        long random passphrase that encrypts the dump
+#                            (keep a copy somewhere safe: without it the
+#                            backup cannot be opened)
+# The data contains customer details, so the dump is encrypted before upload
+# and no secret is ever printed in the logs.
+#
+# Restore (on any machine with Docker):
+#   . deploy/backup-crypto.sh && rive_decrypt_backup rive-DATE.dump.enc rive.dump   (authenticated RIVEBK2 format; legacy files still open)
+#   pg_restore --no-owner --no-acl -d "<new database url>" rive.dump
+name: Backup database
+
+# MANUAL ONLY: the daily/weekly schedule was removed in the clean import. The repository has no secrets configured yet
+# (PRODUCTION_DATABASE_URL, BACKUP_PASSPHRASE), so a scheduled run could only fail and show a red run every time.
+# Re-add the `schedule:` trigger after the owner configures the secrets and approves it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the secrets are set
+        id: guard
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            # P2-G-004: a nightly run with no database configured must not fail (and open an issue) every day; say so instead.
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              echo "::warning::PRODUCTION_DATABASE_URL is not set: the scheduled backup is SKIPPED (production is not backed up from GitHub; see deploy/backup.sh on the VPS)."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "PRODUCTION_DATABASE_URL secret is missing" >&2
+            exit 1
+          fi
+          if [ -z "$BACKUP_PASSPHRASE" ] || [ "${#BACKUP_PASSPHRASE}" -lt 16 ]; then
+            echo "BACKUP_PASSPHRASE secret is missing or shorter than 16 characters" >&2
+            exit 1
+          fi
+
+      - name: Dump the database
+        if: ${{ steps.guard.outputs.skip != 'true' }}
+        run: |
+          mkdir -p out
+          # The URL is handed to the container through the environment, never on the command line.
+          docker run --rm -e DATABASE_URL -v "$PWD/out:/out" postgres:16 \
+            sh -c 'pg_dump "$DATABASE_URL" --format=custom --no-owner --no-acl --file=/out/rive.dump'
+          test -s out/rive.dump
+
+      - name: Check the dump is readable
+        if: ${{ steps.guard.outputs.skip != 'true' }}
+        run: |
+          docker run --rm -v "$PWD/out:/out" postgres:16 \
+            sh -c 'pg_restore --list /out/rive.dump' > out/contents.txt
+          grep -c "TABLE DATA" out/contents.txt | xargs echo "tables with data sections:"
+          grep -Eq 'TABLE DATA public "?User"? ' out/contents.txt
+
+      - name: Encrypt
+        if: ${{ steps.guard.outputs.skip != 'true' }}
+        run: |
+          STAMP=$(date -u +%Y-%m-%d_%H%M)
+          . deploy/backup-crypto.sh
+          rive_encrypt_backup out/rive.dump "rive-$STAMP.dump.enc"
+          rm -rf out
+          echo "BACKUP_FILE=rive-$STAMP.dump.enc" >> "$GITHUB_ENV"
+
+      - name: Upload the encrypted backup
+        if: ${{ steps.guard.outputs.skip != 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error
+
+      # A failed nightly backup must not go unnoticed (it did for a week in Nov 2026).
+      # Opening an issue makes GitHub email the owner and shows it on the repo page.
+      # One open issue at a time: later failures add a comment instead of a new issue.
+      - name: Alert on failure
+        if: ${{ failure() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          BODY="النسخة الاحتياطية الليلية فشلت. التفاصيل: $RUN_URL"
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "النسخة الاحتياطية فشلت in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "⚠️ النسخة الاحتياطية فشلت" --body "$BODY"
+          fi

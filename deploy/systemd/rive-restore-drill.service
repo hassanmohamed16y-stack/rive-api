@@ -1,0 +1,12 @@
+[Unit]
+Description=RIVE restore drill (restores the newest backup into a scratch database, then drops it)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=RIVE_DEPLOY_DIR=/opt/rive/rive-backend/deploy
+ExecStart=/bin/bash /opt/rive/rive-backend/deploy/restore-drill.sh
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=1800

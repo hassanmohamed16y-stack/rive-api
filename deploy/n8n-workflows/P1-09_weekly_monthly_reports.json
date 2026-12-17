@@ -1,0 +1,255 @@
+{
+  "name": "P1-09 | التقارير الأسبوعية والشهرية",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                6
+              ],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "e69b38ac-d7b2-4ed9-b955-d29c00b21a8a",
+      "name": "أسبوعي: السبت 9 الصبح",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "monthsInterval": 1,
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "36b43d51-b349-4ede-934e-9d24c205254f",
+      "name": "شهري: أول الشهر 9 الصبح",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3c8e3e13-5778-4ad0-b14e-b1ae47578d28",
+      "name": "تشغيل يدوي (أسبوعي)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { kind: 'weekly' } }];"
+      },
+      "id": "9dd71cf2-cec0-4250-9fca-f310a3bf2589",
+      "name": "نوع: أسبوعي",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { kind: 'monthly' } }];"
+      },
+      "id": "136c6e8a-8682-4a0b-b79f-7729ffee1b1d",
+      "name": "نوع: شهري",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// يقرا الطلبات من الباك اند (agent API)، يحسب أرقام الفترة ويقارنها بالفترة اللي قبلها، ويبني نص التقرير.\n// الأيام بتوقيت القاهرة. الأسبوعي = آخر 7 أيام كاملة (لحد امبارح). الشهري = الشهر الميلادي اللي فات كامل.\n// الإيراد (تعريف واحد مع الباك إند: src/common/utils/financial-policy.ts): الطلب المدفوع فعلًا (payment_status = PAID) وغير الملغي/المنتهي/المرتجع، ناقص الاستردادات المؤكدة (refunded_piasters).\n// كاش لسه ما اتحصّلش، أو كارت/تحويل لسه ما اتدفعش = مش إيراد. الربح مش متاح (مفيش تكلفة منتجات في النظام).\nconst TZ = 'Africa/Cairo';\nconst testIds = new Set($input.all().map(i => i.json).filter(r => r && r.is_test === true && r.order_id).map(r => r.order_id));   // طلبات تجريبية: بتتستبعد\nconst kind = $('نوع: شهري').isExecuted ? 'monthly' : 'weekly';\nconst dayKey = d => new Date(d).toLocaleDateString('en-CA', { timeZone: TZ });          // YYYY-MM-DD\nconst addDays = (key, n) => { const d = new Date(key + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };\nconst today = dayKey(new Date());\nlet cur, prev, label;\nif (kind === 'monthly') {\n  const [y, m] = today.split('-').map(Number);\n  const firstThis = `${y}-${String(m).padStart(2, '0')}-01`;\n  const lastPrevEnd = addDays(firstThis, -1);                       // آخر يوم في الشهر اللي فات\n  const firstPrev = lastPrevEnd.slice(0, 8) + '01';\n  const lastPrev2End = addDays(firstPrev, -1);\n  const firstPrev2 = lastPrev2End.slice(0, 8) + '01';\n  cur = { from: firstPrev, to: lastPrevEnd }; prev = { from: firstPrev2, to: lastPrev2End }; label = 'شهري';\n} else {\n  const to = addDays(today, -1);\n  cur = { from: addDays(to, -6), to }; prev = { from: addDays(to, -13), to: addDays(to, -7) }; label = 'أسبوعي';\n}\n// قراءة الطلبات صفحة صفحة (200 في المرة) من بداية الفترة اللي قبلها.\nconst path = '/orders';\nlet since = new Date(prev.from + 'T00:00:00Z'); since.setUTCDate(since.getUTCDate() - 1); since = since.toISOString();\nconst byId = new Map(); let pages = 0, truncated = false, cursor;\nfor (;;) {\n  // RIV-REV-041: follow the backend's keyset cursor (next_cursor) instead of re-deriving \"since\" from the last row.\n  const qs = { since, limit: 200 };\n  if (cursor) qs.cursor = cursor;\n  const res = await __gwOk(path, qs);\n  const rows = Array.isArray(res.data) ? res.data : [];\n  rows.forEach(o => byId.set(o.order_id, o));\n  pages += 1;\n  if (!res.has_more || !res.next_cursor) break;\n  cursor = res.next_cursor;\n  if (pages >= 50) { truncated = true; break; }\n}\nconst inRange = (o, r) => { const k = dayKey(o.created_at); return k >= r.from && k <= r.to; };\nconst stats = r => {\n  const orders = [...byId.values()].filter(o => !testIds.has(o.order_id) && inRange(o, r));\n  const s = { orders: orders.length, revenue: 0, online: 0, cod: 0, cancelled: 0, refunded: 0, counted: 0, products: new Map() };\n  for (const o of orders) {\n    if (o.status === 'CANCELLED' || o.status === 'EXPIRED') { s.cancelled += 1; continue; }\n    if (o.status === 'REFUNDED') { s.refunded += 1; continue; }\n    const isCod = o.payment_method === 'COD';\n    if (o.payment_status !== 'PAID') continue;                     // كاش ما اتحصّلش / كارت أو تحويل لسه مادفعش: مش إيراد\n    const net = o.total_piasters - Math.min(Math.max(Number(o.refunded_piasters) || 0, 0), o.total_piasters);   // ناقص الاستردادات المؤكدة (جزئي أو كلي)\n    s.counted += 1; s.revenue += net;\n    if (isCod) s.cod += net; else s.online += net;\n    for (const l of (o.lines || [])) s.products.set(l.name || 'منتج', (s.products.get(l.name || 'منتج') || 0) + (l.qty || 0));\n  }\n  return s;\n};\nconst a = stats(cur), b = stats(prev);\nconst egp = p => (Math.round(p) / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });\nconst cmp = (x, y) => y === 0 ? (x === 0 ? '=' : 'جديد') : ((x - y) / y * 100 >= 0 ? '↑ ' : '↓ ') + Math.abs(Math.round((x - y) / y * 100)) + '%';\nconst top = [...a.products.entries()].sort((p, q) => q[1] - p[1])[0];\nconst lines = [\n  '📊 تقرير ' + label + ' (' + cur.from + ' → ' + cur.to + ')',\n  'الطلبات: ' + a.orders + ' (قبلها ' + b.orders + '، ' + cmp(a.orders, b.orders) + ')',\n  'الإيراد: ' + egp(a.revenue) + ' ج.م (قبلها ' + egp(b.revenue) + '، ' + cmp(a.revenue, b.revenue) + ')',\n  'مدفوع أونلاين: ' + egp(a.online) + ' ج.م | كاش: ' + egp(a.cod) + ' ج.م',\n  'متوسط قيمة الطلب: ' + (a.counted ? egp(a.revenue / a.counted) : 0) + ' ج.م',\n  'الملغي: ' + a.cancelled + ' | المرتجع: ' + a.refunded,\n  'أكتر منتج: ' + (top ? top[0] + ' (' + top[1] + ' قطعة)' : 'مفيش'),\n  'الربح: غير متاح (مفيش تكلفة منتجات متسجلة)',\n];\nif (truncated) lines.push('⚠️ الأرقام ممكن تكون ناقصة (عدد الطلبات كبير)');\nreturn [{ json: { text: lines.join('\\n'), kind, period: cur, prev_period: prev, orders: a.orders, revenue_piasters: a.revenue } }];\n"
+      },
+      "id": "607315ee-383e-4f01-90fd-369fa3367910",
+      "name": "قراءة الطلبات وبناء التقرير",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        260
+      ],
+      "notes": "بيقرا الطلبات من الباك اند صفحة صفحة ويحسب الأرقام ويقارنها بالفترة اللي قبلها.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $env.TELEGRAM_OWNER_CHAT_ID }}",
+        "text": "={{ String($json.text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "00b8337f-6833-42eb-8389-abe8260f774d",
+      "name": "تليجرام: إرسال التقرير",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        860,
+        260
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "rivTelegram1",
+          "name": "Rive Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## P1-09 | التقارير الأسبوعية والشهرية\n\n- **أسبوعي:** كل سبت 9 الصبح، آخر 7 أيام كاملة (لحد امبارح) مقارنة بالـ 7 اللي قبلهم.\n- **شهري:** أول كل شهر 9 الصبح، الشهر الميلادي اللي فات كامل مقارنة بالشهر اللي قبله.\n- الأيام بتوقيت القاهرة. التقرير بيتبعت على تليجرام (نفس البوت). التقرير اليومي بيبعته الباك اند، فمش بنكرره.\n\n**معنى الأرقام:** الإيراد = الكاش + الكارت المدفوع، من غير الملغي والمرتجع. أكتر منتج بالقطع.\n**الربح مش متاح:** مفيش تكلفة منتجات في النظام (ماتخترعش).\n**مؤجّل:** صفوف المبيعات اليومية في Sheets (مرتبطة بـ Google Sheets)، وواتساب (المرحلة 2).\n\nلو فشل التقرير بيوصلك تنبيه 🔴 من P1-08.",
+        "height": 360,
+        "width": 560
+      },
+      "id": "7e40e5e4-d88f-4d99-b44d-a38fb311e4d9",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_orders"
+        },
+        "returnAll": true
+      },
+      "id": "8de63a90-80f9-4abf-bcd1-9c7efb0a0efa",
+      "name": "قراءة الطلبات التجريبية",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        300,
+        260
+      ],
+      "alwaysOutputData": true,
+      "notes": "الطلبات اللي اتعلّمت تجريبية في سجل P1-04 بتتستبعد من الأرقام.",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "أسبوعي: السبت 9 الصبح": {
+      "main": [
+        [
+          {
+            "node": "نوع: أسبوعي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تشغيل يدوي (أسبوعي)": {
+      "main": [
+        [
+          {
+            "node": "نوع: أسبوعي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "شهري: أول الشهر 9 الصبح": {
+      "main": [
+        [
+          {
+            "node": "نوع: شهري",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "نوع: أسبوعي": {
+      "main": [
+        [
+          {
+            "node": "قراءة الطلبات التجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "نوع: شهري": {
+      "main": [
+        [
+          {
+            "node": "قراءة الطلبات التجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة الطلبات وبناء التقرير": {
+      "main": [
+        [
+          {
+            "node": "تليجرام: إرسال التقرير",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة الطلبات التجريبية": {
+      "main": [
+        [
+          {
+            "node": "قراءة الطلبات وبناء التقرير",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp109"
+}

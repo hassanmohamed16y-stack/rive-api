@@ -1,0 +1,136 @@
+{
+  "name": "P4-09 | الأمان المتقدم (عمر الأسرار)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "5 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "e9358362-8f51-4ac0-9a18-95a65e84a239",
+      "name": "كل يوم 9:05 الصبح",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_secrets"
+        },
+        "returnAll": true
+      },
+      "id": "774a1619-514e-4b4a-a8ec-6aa304605e95",
+      "name": "قراءة جدول الأسرار",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        260,
+        200
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// عمر الأسرار: كل سر في جدول rive_secrets (name، rotated_at بصيغة YYYY-MM-DD). لو عدّى SECRET_MAX_AGE_DAYS يوم من آخر تدوير 🟡.\n// تاريخ مش مفهوم برضه 🟡 عشان مايتنسيش. جدول فاضي = مفيش حاجة.\nconst SECRET_MAX_AGE_DAYS = 90;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.name);\nconst out = [];\nfor (const r of rows) {\n  const t = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(r.rotated_at || '').trim()) ? new Date(String(r.rotated_at).trim() + 'T00:00:00Z').getTime() : NaN;\n  if (!Number.isFinite(t)) { out.push({ json: { alert_source: 'P4-09', alert_code: 'SECRET_ROTATION_DUE', alert_ref: r.name, text: `🟡 تاريخ آخر تدوير للسر \"${r.name}\" مش مفهوم (${r.rotated_at || 'فاضي'}). اكتبيه بصيغة YYYY-MM-DD.` } }); continue; }\n  const days = Math.floor((Date.now() - t) / 86400000);\n  if (days >= SECRET_MAX_AGE_DAYS) out.push({ json: { alert_source: 'P4-09', alert_code: 'SECRET_ROTATION_DUE', alert_ref: r.name, text: `🟡 السر \"${r.name}\" ماتغيّرش من ${days} يوم (الحد ${SECRET_MAX_AGE_DAYS}). غيّريه وحدّثي rotated_at.` } });\n}\nreturn out;"
+      },
+      "id": "12079a8b-3991-4488-9e9b-50a10440f588",
+      "name": "فحص عمر الأسرار",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "e15c0923-561e-4215-a13f-3dec823aa45f",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P4-09 | الأمان المتقدم: عمر الأسرار\nكل يوم 9:05: جدول `rive_secrets` (name، rotated_at بصيغة YYYY-MM-DD، note). سر عدّى 90 يوم من آخر تدوير = 🟡 SECRET_ROTATION_DUE. جدول فاضي = مفيش حاجة.\n(انتهاء توكن معيّن له تاريخ بيتتابع في `rive_tokens` من P1-12.)\nمؤجّل: وضع الضغط (محتاج الباك إند وأوامر تليجرام)، نتيجة k6 (محتاجة ربط)، وحد الطلبات (محتاج مصدر).\nلازم Published.",
+        "height": 320,
+        "width": 560
+      },
+      "id": "85823877-4ea7-462e-99c4-dc0b9510e5a6",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "كل يوم 9:05 الصبح": {
+      "main": [
+        [
+          {
+            "node": "قراءة جدول الأسرار",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة جدول الأسرار": {
+      "main": [
+        [
+          {
+            "node": "فحص عمر الأسرار",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص عمر الأسرار": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp409"
+}

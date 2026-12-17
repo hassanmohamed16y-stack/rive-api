@@ -1,0 +1,24 @@
+name: Telegram daily report
+
+# MANUAL ONLY (P2-G-004). The VPS cron container sends this report every day at 20:30 UTC (deploy/docker-compose*.yml), and Caddy
+# answers 404 for /api/v1/internal/* from the internet, so a scheduled GitHub run could only fail every day and hide real failures.
+# Run it by hand from the Actions tab if the cron container is down, against a backend whose internal routes GitHub can reach.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  daily-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send today's report to the owner on Telegram
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          INTERNAL_CRON_SECRET: ${{ secrets.INTERNAL_CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            --request POST \
+            --header "x-internal-cron-secret: ${INTERNAL_CRON_SECRET}" \
+            "${API_BASE_URL%/}/api/v1/internal/telegram/daily-report"

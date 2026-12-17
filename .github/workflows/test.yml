@@ -1,0 +1,88 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Least privilege: nothing here writes to the repository (SUPPLY-01).
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      RUN_DATABASE_INTEGRATION_TESTS: 'true'
+      DATABASE_URL: postgresql://test:test@localhost:5432/test_db
+      DIRECT_DATABASE_URL: postgresql://test:test@localhost:5432/test_db
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Known-vulnerable production dependencies fail the build (dev-only advisories are listed in the review report, not blocking).
+      - name: Dependency audit (production)
+        run: npm audit --omit=dev --audit-level=high
+
+      # Registry <-> code <-> .env.example <-> compose/setup <-> docs/ENV_VARIABLES.md must agree (scripts/check-env-drift.cjs).
+      - name: Configuration drift guard
+        run: npm run check:env
+
+      - name: Documentation links
+        run: npm run check:docs
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Formatting (Prettier)
+        run: npm run format:check
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      - name: Run database migrations
+        run: npx prisma migrate deploy
+
+      - name: Run tests
+        run: npm test
+
+      # Software bill of materials (CycloneDX) of the production dependencies, kept with the run for incident response.
+      - name: SBOM
+        run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 90

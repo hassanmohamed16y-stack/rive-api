@@ -1,0 +1,38 @@
+node_modules
+# Keep environment variables out of version control
+.env
+
+dist
+npm-debug.log*
+server.log
+.DS_Store
+coverage/
+
+.cursor/
+.copilot/
+memory-bank/
+
+# Python packages downloaded locally
+*.whl
+
+# Self-host deploy secrets and database backups
+deploy/.env
+deploy/backups/
+deploy/rclone/
+
+# Database dumps/backups must never be committed (P2b-S3-003)
+backups/
+*.dump*
+*.sql.gz
+
+# Logs, build info, env files (only the .example is tracked), editor state
+*.log
+dev.log
+*.tsbuildinfo
+.next/
+.env*
+!.env.example
+.idea/
+*.swp
+src/generated/
+sbom.cdx.json

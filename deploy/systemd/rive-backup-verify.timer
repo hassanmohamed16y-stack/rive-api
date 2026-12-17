@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily RIVE backup integrity check
+
+[Timer]
+# After the 03:30 backup and its off-server copy.
+OnCalendar=*-*-* 06:15:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

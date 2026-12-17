@@ -1,0 +1,108 @@
+{
+  "name": "P2-02 | تتبع Bosta",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "bosta-events",
+        "responseMode": "onReceived",
+        "authentication": "headerAuth"
+      },
+      "id": "cacf93b9-abf0-4025-a160-cf138cb06f20",
+      "name": "Webhook (bosta-events)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "fd49b0a2-88b4-442a-9e2b-c2419da5d2c4",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivBostaHook1",
+          "name": "Bosta webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// P2-02: استقبال تحديثات Bosta (webhook). Bosta مابتوقّعش الطلب، فالأمان بسر مشترك + مطابقة رقم التتبع مع الطلب.\n// الثابت المؤكد من مصدرين: الحالة 45 = اتسلّم، 46 = رجع للتاجر. أي حالة تانية مش متأكدين منها: مابنغيّرش بيها حالة الطلب، بنبلّغك بكود الحالة مرة (🟡) عشان نضيفها بعد ما نشوفها فعليًا.\n// 45 بس هي اللي بتحرّك الطلب (اتشحن ← اتسلّم). 46 بتنبّهك من غير تغيير حالة (المرتجع والفلوس قرارك).\nconst alert = (code, ref, text) => ({ json: { alert_source: 'P2-02', alert_code: code, alert_ref: String(ref), text } });\nconst req = $input.first().json || {};\nconst h = req.headers || {};\n// S3-018: السر في الهيدر بس (مش في الرابط، عشان مايتسجلش في لوجات البروكسي)\n// السر بيتفحص في الـ Webhook node نفسه (Header Auth): أي طلب من غير الهيدر الصح بيتردّ 403 قبل ما يوصل هنا.\nconst b = req.body && typeof req.body === 'object' ? req.body : {};\nconst stateRaw = b.state && typeof b.state === 'object' ? (b.state.code !== undefined ? b.state.code : b.state.value) : (b.state !== undefined ? b.state : b.State);\nconst state = Number(stateRaw);\nconst stateName = b.state && typeof b.state === 'object' ? String(b.state.value || b.state.name || '') : String(b.stateValue || '');\nconst tracking = String(b.trackingNumber || b.tracking_number || b.TrackingNumber || '').trim();\nconst ref = String(b.businessReference || b.BusinessReference || b.business_reference || '').trim();\nif (!Number.isFinite(state) || !(tracking || ref)) return [alert('BOSTA_WEBHOOK_UNPARSED', 'bosta', '🟡 وصل webhook من Bosta بس مقدرتش أفهمه. الحقول اللي فيه: ' + Object.keys(b).slice(0, 20).join(', '))];\nconst rive = (method, path, headers, body) => __gw('rive', method, path, { headers, body });\n// نلاقي الطلب برقمنا (businessReference) ونتأكد إن رقم التتبع بتاعه نفس اللي في الـ webhook.\nlet order = null;\nif (ref) { const r = await rive('GET', '/orders/' + encodeURIComponent(ref)); if (r.statusCode === 200) order = r.body && (r.body.data || r.body); }\nif (!order || !order.order_number) return [alert('BOSTA_ORDER_MISMATCH', ref || tracking, `🟡 webhook من Bosta (حالة ${state}) لطلب مش لاقيه: ${ref || tracking}.`)];\nif (tracking && order.tracking_number && String(order.tracking_number) !== tracking) return [alert('BOSTA_ORDER_MISMATCH', order.order_number, `🟡 webhook من Bosta للطلب ${order.order_number} برقم تتبع مختلف عن المسجّل. اتجاهل.`)];\nconst num = order.order_number;\nconst sd = $getWorkflowStaticData('global');\nsd.handled = sd.handled || {};\nconst key = num + ':' + state;\nif (state === 46 && sd.handled[key]) return [];\nif (state === 45) {\n  if (order.status === 'DELIVERED') return [];\n  if (order.status === 'CANCELLED' || order.status === 'REFUNDED') return [alert('BOSTA_ORDER_MISMATCH', num, `🟡 Bosta بتقول الطلب ${num} اتسلّم لكنه ${order.status} عندنا. راجعيه.`)];\n  if (order.status === 'READY_TO_SHIP') { const s = await rive('POST', `/orders/${encodeURIComponent(num)}/status`, { 'Idempotency-Key': 'bosta-shipped-' + num }, { to: 'SHIPPED', reason: 'Bosta: ' + (stateName || 'state 45') }); if (s.statusCode !== 200) return [alert('BOSTA_STATUS_FAILED', num, `🟡 مقدرتش أحرّك الطلب ${num} لـ \"اتشحن\" (${s.statusCode}).`)]; }\n  const d = await rive('POST', `/orders/${encodeURIComponent(num)}/status`, { 'Idempotency-Key': 'bosta-delivered-' + num }, { to: 'DELIVERED', reason: 'Bosta: اتسلّم' });\n  if (d.statusCode === 200) return [alert('BOSTA_DELIVERED', num, `🟢 Bosta سلّمت الطلب ${num}.`)];\n  return [alert('BOSTA_STATUS_FAILED', num, `🟡 Bosta بتقول الطلب ${num} اتسلّم بس مقدرتش أحدّث حالته (${d.statusCode}). حدّثيه بإيدك.`)];\n}\nif (state === 46) { sd.handled[key] = Date.now(); const ks = Object.keys(sd.handled); if (ks.length > 500) ks.sort((a, b) => sd.handled[a] - sd.handled[b]).slice(0, ks.length - 500).forEach(k => delete sd.handled[k]); }\nif (state === 46) return [alert('BOSTA_RETURNED', num, `🟡 Bosta رجّعت الشحنة للطلب ${num} (حالة 46). مفيش حاجة اتغيّرت في الطلب. قرري المرتجع والفلوس.`)];\nsd.seen = sd.seen || {};\nif (sd.seen[state]) return [];\nsd.seen[state] = true;\nreturn [alert('BOSTA_UNKNOWN_STATE', 'state-' + state, `🟡 أول مرة أشوف حالة Bosta رقم ${state}${stateName ? ' (' + stateName + ')' : ''} على الطلب ${num}. مفيش تغيير اتعمل. ابعتيلي الرقم والاسم عشان نربطه.`)];\n"
+      },
+      "id": "c51029e6-fcf0-4178-82f9-76535c74f7d7",
+      "name": "معالجة تحديث Bosta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "f2ab7268-9a6a-4311-8273-a0b646ded60e",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P2-02 | تتبع Bosta (webhook)\nرابط الاستقبال: `/webhook/bosta-events` والسر في هيدر `Authorization` (أو `x-bosta-secret`) بقيمة `<BOSTA_WEBHOOK_SECRET>` — مش في الرابط أبدًا. Bosta مابتوقّعش الطلب، فالأمان بسر مشترك في الهيدر + مطابقة رقم تتبع الشحنة مع الطلب. من غير سر صحيح = 🔴 وبيتجاهل.\n**حالة 45 (اتسلّم)** بتحرّك الطلب لـ \"اتسلّم\" (ولو لسه \"جاهز للشحن\" بتعدّيه على \"اتشحن\" الأول). **حالة 46 (رجع للتاجر)** تنبيه 🟡 من غير تغيير حالة الطلب.\nأي حالة تانية: مابنغيّر بيها حاجة، وبنبلّغك بالرقم مرة واحدة 🟡 عشان نربطه بعد ما نشوفه فعليًا.\nلازم Published.",
+        "height": 340,
+        "width": 620
+      },
+      "id": "2b45d72b-bb88-4e03-b470-df08c8823af6",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (bosta-events)": {
+      "main": [
+        [
+          {
+            "node": "معالجة تحديث Bosta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "معالجة تحديث Bosta": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp202"
+}

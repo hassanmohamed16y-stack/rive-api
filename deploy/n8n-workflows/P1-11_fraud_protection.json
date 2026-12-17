@@ -1,0 +1,206 @@
+{
+  "name": "P1-11 | فحص الطلب الجديد",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "e5856eb2-1d9c-4967-8890-9e925a6b37a3",
+      "name": "مدخل من P1-02",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ],
+      "notes": "الطلب بعد ترتيبه في P1-02 (phone_norm / governorate / address_line).",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_blacklist"
+        },
+        "returnAll": true
+      },
+      "id": "7ea256da-8f1d-4c01-ae25-81d6da6888d4",
+      "name": "قراءة القائمة السوداء",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        200
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// فحوصات الطلب الجديد: العنوان والقائمة السوداء (المحافظة متحكَّم فيها: العميلة بتختارها من مناطق الشحن). الطلب مابيتلغيش ولا بيتغيّر: بيتسجّل ملاحظة عليه وبيتبعت تنبيه للمراجعة.\n// MIN_ADDRESS_LENGTH فاضي لحد ما تحدد أقل طول للعنوان (قرارك). الفحصين التانيين (من غير حروف / حرف واحد متكرر) شغالين.\nconst MIN_ADDRESS_LENGTH = null;\nconst str = v => typeof v === 'string' && v.trim().length > 0;\nconst o = $('مدخل من P1-02').item.json;\nconst norm = s => String(s || '').replace(/[\\s\\-().]/g, '');\nconst rows = $input.all().map(i => i.json).filter(r => r && str(r.phone));   // كل صفوف القائمة السوداء\nconst row = o.phone_norm ? (rows.find(r => norm(r.phone) === norm(o.phone_norm)) || null) : null;\nconst tag = o.is_test ? ' [طلب تجريبي]' : '';\nconst out = [];\nconst add = (code, note) => out.push({ json: {\n  order_id: o.order_id, order_number: o.order_number,\n  alert_source: 'P1-11', alert_code: code, alert_ref: o.order_number,\n  text: note + tag, note_text: '⚠️ مراجعة (P1-11): ' + note + tag, idem_key: ('p111-' + o.order_id + '-' + code).replace(/[^A-Za-z0-9._:-]/g, '_'),\n} });\nconst addr = str(o.address_line) ? o.address_line.trim() : '';\nconst hasLetter = /[ء-يa-zA-Z]/.test(addr);\nconst oneChar = new Set(addr.replace(/\\s/g, '')).size <= 1;\nconst tooShort = MIN_ADDRESS_LENGTH !== null && addr.length < MIN_ADDRESS_LENGTH;\nif (!addr || !hasLetter || oneChar || tooShort) add('HOLD_ADDRESS_REVIEW', 'العنوان غريب أو ناقص: \"' + addr.slice(0, 60) + '\"');\nif (row) add('BLACKLISTED_CUSTOMER_ORDER', 'رقم العميلة ' + o.phone_norm + ' في القائمة السوداء' + (str(row.reason) ? ' (' + row.reason + ')' : ''));\nreturn out;\n"
+      },
+      "id": "48649fe1-0202-4275-bcd9-3e5cbd6476ab",
+      "name": "فحوصات الطلب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ],
+      "notes": "لو مفيش مشاكل مفيش حاجة بتتكتب ولا بتتبعت.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.RIVE_API_URL }}/api/v1/agent/orders/{{ $json.order_id }}/notes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.idem_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.note_text }) }}",
+        "options": {
+          "timeout": 10000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "9962694d-e773-4080-ba2e-5ab8c3a48009",
+      "name": "كتابة ملاحظة على الطلب",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        200
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivAgentTok1",
+          "name": "Rive agent token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// يجهّز تنبيه لكل نتيجة فحص (بعد كتابة الملاحظة). بنطابق بالترتيب عشان كل نتيجة تاخد تنبيهها هي.\nconst src = $('فحوصات الطلب').all();\nreturn $input.all().map((_, i) => {\n  const f = src[i].json;\n  return { json: { alert_source: f.alert_source, alert_code: f.alert_code, alert_ref: f.alert_ref, text: f.text } };\n});\n"
+      },
+      "id": "e9ffa73c-55c4-4499-bba9-f9022630cf48",
+      "name": "تجهيز التنبيه",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "1d5766fd-e007-4282-b960-baff72886b76",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P1-11 | فحص الطلب الجديد (عنوان + قائمة سوداء)\n\nP1-02 بيسلّمه كل طلب جديد. بيتفحص:\n- 🟡 **العنوان غريب**: من غير حروف، أو حرف واحد متكرر، أو فاضي. (أقل طول للعنوان MIN_ADDRESS_LENGTH فاضي لحد ما تحدده.)\n- 🔴 **رقم في القائمة السوداء**: جدول rive_blacklist (أعمدة: phone بالشكل +2010xxxxxxxx، reason). بتضيفي/تمسحي الأرقام من n8n → Data tables.\n\nالطلب **مابيتلغيش ولا بيتغيّر** (عشان ماتخسريش عميلة حقيقية): بيتكتب عليه ملاحظة تظهر في الأدمن + تنبيه عبر P1-05 للمراجعة.\n\n**المحافظة:** مش بنفحصها لأن العميلة بتختارها من مناطق الشحن اللي في الأدمن.\n\n**مؤجّل:** أوامر القائمة السوداء من تليجرام (بوت تليجرام مربوط بالباك اند؛ محتاج إضافة جوه الباك اند)، ومنع الطلب من الباك اند نفسه قبل ما يتسجل.",
+        "height": 400,
+        "width": 560
+      },
+      "id": "883fd37a-f0ee-427b-acec-bcd0589492d2",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "مدخل من P1-02": {
+      "main": [
+        [
+          {
+            "node": "قراءة القائمة السوداء",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحوصات الطلب": {
+      "main": [
+        [
+          {
+            "node": "كتابة ملاحظة على الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "كتابة ملاحظة على الطلب": {
+      "main": [
+        [
+          {
+            "node": "تجهيز التنبيه",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز التنبيه": {
+      "main": [
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة القائمة السوداء": {
+      "main": [
+        [
+          {
+            "node": "فحوصات الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp111"
+}

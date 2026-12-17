@@ -1,0 +1,199 @@
+{
+  "name": "P3-01 | بوابة الذكاء (Claude)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "6995b8f0-38bd-426a-b7f4-56d9afcfe64f",
+      "name": "استقبال",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// بوابة الذكاء: مزوّد واحد دلوقتي (Claude). المفتاح من ANTHROPIC_API_KEY على السيرفر (مش جوه الـ workflow). من غيره: NO_KEY.\nconst j = $input.first().json;\nlet key = '', model = '';\ntry { key = $env.ANTHROPIC_CONFIGURED ? 'configured' : ''; model = String($env.ANTHROPIC_MODEL || '').trim() || 'claude-sonnet-5-5'; } catch (e) { key = ''; }\nif (!key) return [{ json: { has_key: false } }];\nif (!j.system || !j.user) return [{ json: { has_key: false, bad: true } }];\nreturn [{ json: { has_key: true, body: JSON.stringify({ model, max_tokens: 400, system: String(j.system).slice(0, 4000), messages: [{ role: 'user', content: String(j.user).slice(0, 12000) }] }) } }];\n"
+      },
+      "id": "93a9ce08-f9f8-4fc1-b9ae-693d7184d2f2",
+      "name": "تجهيز الطلب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.has_key }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "2c82eb35-7428-419c-b3ce-ba63434b5652",
+      "name": "في مفتاح؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ANTHROPIC_API_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "timeout": 45000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "49dd16dc-f7d5-4971-afa0-47a6212ff74d",
+      "name": "Claude (Anthropic)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        120
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rivAnthropic1",
+          "name": "Anthropic API key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json || {};\nconst text = r.content && r.content[0] && r.content[0].text;\nif (!r.error && typeof text === 'string' && text.trim()) return [{ json: { ok: true, text: text.trim().slice(0, 1200) } }];\nconst e = r.error && (r.error.message || r.error.description || r.error);\nreturn [{ json: { ok: false, reason: 'PROVIDER_ERROR', detail: String(e || (r.type === 'error' ? JSON.stringify(r.error || r).slice(0, 150) : 'رد فاضي')).slice(0, 150) } }];\n"
+      },
+      "id": "856c3d8c-9e18-420f-ab30-0edd43906242",
+      "name": "تنظيف الرد",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: false, reason: 'NO_KEY' } }];\n"
+      },
+      "id": "eefc2d0d-0ead-479c-949e-c1f86b0fc03e",
+      "name": "من غير مفتاح",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P3-01 | بوابة الذكاء (Claude)\nبتاخد `{system, user}` وبترجّع `{ok, text}` أو `{ok:false, reason:'NO_KEY'|'PROVIDER_ERROR'}`.\nالمفتاح `ANTHROPIC_API_KEY` من .env على السيرفر (مش جوه الـ workflow). الموديل `ANTHROPIC_MODEL` (الافتراضي claude-sonnet-5-5).\nمزوّد واحد دلوقتي. لازم Published (بيتندهلها من P3-02).",
+        "height": 260,
+        "width": 620
+      },
+      "id": "24f0591d-0ea7-49a1-8934-7722ea091adb",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "استقبال": {
+      "main": [
+        [
+          {
+            "node": "تجهيز الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز الطلب": {
+      "main": [
+        [
+          {
+            "node": "في مفتاح؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "في مفتاح؟": {
+      "main": [
+        [
+          {
+            "node": "Claude (Anthropic)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "من غير مفتاح",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude (Anthropic)": {
+      "main": [
+        [
+          {
+            "node": "تنظيف الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp301"
+}

@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage/
+.env
+.git
+.vscode
+
+.cursor/
+.copilot/
+memory-bank/
+
+# Self-host deploy: secrets and backups never go into images or git
+deploy/

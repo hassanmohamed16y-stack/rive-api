@@ -1,0 +1,272 @@
+{
+  "name": "P1-10 | أرقام الإعلانات",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "0ba32638-b9cd-4517-b5f6-52dfdf37dd7a",
+      "name": "كل يوم 10 الصبح (القاهرة)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e969b30a-110c-4254-b54e-335c773bb0ac",
+      "name": "تشغيل يدوي",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_ad_spend"
+        },
+        "returnAll": true
+      },
+      "id": "875e45f2-1584-41b9-8876-69e5bf15a681",
+      "name": "قراءة مصروف الإعلانات (rive_ad_spend)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        300,
+        250
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// الأسرار مش في الـ workflow ولا في البيئة: الاتصال بالباك إند/Bosta بيعدّي على P0-01 (الـ credentials جوه n8n بس).\nconst __gw = (target, method, path, o) => this.helpers.httpRequest({ method: 'POST', url: 'http://127.0.0.1:5678/webhook/rive-gw', body: { target, method, path, qs: o && o.qs, headers: o && o.headers, body: o && o.body }, json: true, timeout: (o && o.timeout) || 30000 });\nconst __gwOk = async (path, qs, timeout) => { const r = await __gw('rive', 'GET', path, { qs, timeout }); if (!r || r.statusCode < 200 || r.statusCode >= 300) throw new Error('HTTP ' + (r && r.statusCode)); return r.body; };\n// أرقام الإعلانات ليوم امبارح (بتوقيت القاهرة) من المصروف اللي بتدخله إنت في جدول rive_ad_spend.\n// الأرقام إجمالية: كل طلبات اليوم على إجمالي الصرف (تتبع مصدر كل طلب لسه مش مبني).\n// بدون أي صفوف في الجدول = مفيش إعلانات متتبعة لسه، فمفيش أي رسالة ولا تنبيه.\nconst ROAS_ALERT_BELOW = 2;         // أقل عائد مقبول (قرارك: 2).\nconst ROAS_ALERT_DAYS = 3;          // عدد الأيام المتتالية تحت الحد قبل التنبيه (قرارك: 3). تنبيه بس، مفيش إيقاف تلقائي.\nconst TZ = 'Africa/Cairo';\nconst testIds = new Set($input.all().map(i => i.json).filter(r => r && r.is_test === true && r.order_id).map(r => r.order_id));   // طلبات تجريبية: بتتستبعد\nconst spendRows = $('قراءة مصروف الإعلانات (rive_ad_spend)').all().map(i => i.json).filter(r => r && r.date);\nif (!spendRows.length) return [];\nconst dayKey = d => new Date(d).toLocaleDateString('en-CA', { timeZone: TZ });\nconst addDays = (key, n) => { const d = new Date(key + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };\nconst day = addDays(dayKey(new Date()), -1);\nconst alert = (code, ref, text) => ({ json: { kind: 'ALERT', alert_source: 'P1-10', alert_code: code, alert_ref: ref, text } });\nconst todays = spendRows.filter(r => r.date === day);\nif (!todays.length) return [alert('ADS_SPEND_MISSING', day, 'مصروف الإعلانات ليوم ' + day + ' مش متسجل في جدول rive_ad_spend')];\nconst spend = todays.reduce((s, r) => s + Number(r.spend || 0), 0);\nif (!(spend > 0)) return [alert('ADS_SPEND_MISSING', day, 'مصروف ' + day + ' صفر أو مش رقم صحيح')];\n// طلبات امبارح\nconst path = '/orders';\nlet since = new Date(day + 'T00:00:00Z'); since.setUTCDate(since.getUTCDate() - ROAS_ALERT_DAYS); since = since.toISOString();\nconst byId = new Map(); let pages = 0, truncated = false, cursor;\nfor (;;) {\n  // RIV-REV-041: follow the backend's keyset cursor instead of re-deriving \"since\" from the last row.\n  const qs = { since, limit: 200 };\n  if (cursor) qs.cursor = cursor;\n  const res = await __gwOk(path, qs);\n  const rows = Array.isArray(res.data) ? res.data : [];\n  rows.forEach(o => byId.set(o.order_id, o));\n  pages += 1;\n  if (!res.has_more || !res.next_cursor) break;\n  cursor = res.next_cursor;\n  if (pages >= 50) { truncated = true; break; }\n}\nconst valid = [...byId.values()].filter(o => !testIds.has(o.order_id) && o.status !== 'CANCELLED' && o.status !== 'REFUNDED'\n  && (o.payment_method === 'COD' || o.payment_status === 'PAID'));\nconst orders = valid.filter(o => dayKey(o.created_at) === day);\nconst revenue = orders.reduce((s, o) => s + o.total_piasters, 0) / 100;\nconst n = orders.length;\nconst f = x => Math.round(x).toLocaleString('en-US');\nconst roas = revenue / spend;\nconst lines = [\n  '📣 إعلانات يوم ' + day,\n  'المصروف: ' + f(spend) + ' ج.م',\n  'الطلبات: ' + n + ' | الإيراد: ' + f(revenue) + ' ج.م',\n  'تكلفة الطلب: ' + (n ? f(spend / n) + ' ج.م' : 'مفيش طلبات'),\n  'العائد على الصرف: ' + roas.toFixed(2) + 'x',\n  'الربح بعد الإعلانات: غير متاح (مفيش تكلفة منتجات)',\n  'ملحوظة: الأرقام إجمالية (كل الطلبات على إجمالي الصرف).',\n];\nif (truncated) lines.push('⚠️ الأرقام ممكن تكون ناقصة (عدد الطلبات كبير)');\nconst out = [{ json: { kind: 'REPORT', text: lines.join('\\n') } }];\n// ROAS Guard: العائد تحت الحد ROAS_ALERT_DAYS أيام ورا بعض (كل يوم لازم يكون له مصروف مسجّل). تنبيه 🔴 بس.\nconst roasOf = k => {\n  const sp = spendRows.filter(r => r.date === k).reduce((s, r) => s + Number(r.spend || 0), 0);\n  if (!(sp > 0)) return null;\n  return valid.filter(o => dayKey(o.created_at) === k).reduce((s, o) => s + o.total_piasters, 0) / 100 / sp;\n};\nlet streak = 0;\nfor (let i = 0; i < ROAS_ALERT_DAYS; i++) {\n  const r = roasOf(addDays(day, -i));\n  if (r !== null && r < ROAS_ALERT_BELOW) streak += 1; else break;\n}\nif (streak >= ROAS_ALERT_DAYS && !truncated) out.push(alert('ROAS_BELOW_THRESHOLD', day, 'العائد تحت ' + ROAS_ALERT_BELOW + 'x ' + streak + ' أيام ورا بعض (آخر يوم ' + roas.toFixed(2) + 'x). راجعي الإعلانات. مفيش حاجة اتوقفت تلقائي.'));\nreturn out;"
+      },
+      "id": "6a1cd41a-a80e-4af1-9439-6ade9ca1b3b2",
+      "name": "حساب أرقام الإعلانات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        250
+      ],
+      "notes": "جدول فاضي = مفيش رسالة. يوم من غير مصروف = تنبيه 🟡.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "f69179ee-635f-4fb7-a2ba-76480c261654",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "REPORT",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d856d69d-c0a0-494e-849c-7f1de11e2aff",
+      "name": "تقرير؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $env.TELEGRAM_OWNER_CHAT_ID }}",
+        "text": "={{ String($json.text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "cb9898e0-277a-4aa3-8967-f4ccdd36a7a0",
+      "name": "تليجرام: أرقام الإعلانات",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1160,
+        150
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "rivTelegram1",
+          "name": "Rive Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wfp105",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "0d1fbd46-1c88-4bcc-8a65-40ae65eff988",
+      "name": "تسليم لـ P1-05 (موزّع التنبيهات)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1160,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## P1-10 | أرقام الإعلانات\n\nكل يوم 10 الصبح بيحسب أرقام إعلانات **امبارح** من المصروف اللي بتدخله في جدول `rive_ad_spend` (أعمدة: date بالشكل 2026-11-01، spend بالجنيه، note) ومن طلبات الباك اند: المصروف، الطلبات، الإيراد، تكلفة الطلب، العائد على الصرف (ROAS).\n\n- الجدول فاضي = مفيش إعلانات متتبعة = **مفيش أي رسالة**.\n- فيه صفوف بس يوم امبارح ناقص = تنبيه 🟡 `ADS_SPEND_MISSING` (عن طريق P1-05).\n- الأرقام إجمالية (كل الطلبات على إجمالي الصرف) لأن تتبع مصدر كل طلب لسه مش مبني.\n- تنبيه 🔴 عائد منخفض: متوقف لحد ما تحدد الحد الأدنى (`ROAS_ALERT_BELOW` في الـ Code).\n- الربح بعد الإعلانات والتسوية مع Paymob والبنك: **مؤجّلين** (مفيش تكلفة منتجات، ومحتاجين مفاتيح Paymob). مفيش تدخل في الإعلانات نفسها.",
+        "height": 380,
+        "width": 560
+      },
+      "id": "474d5f07-e99f-4f38-9cb5-d59205364c55",
+      "name": "ملاحظة عامة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "rive_orders"
+        },
+        "returnAll": true
+      },
+      "id": "388f3567-55e1-4160-8fc6-44a9f9969cc5",
+      "name": "قراءة الطلبات التجريبية",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        470,
+        390
+      ],
+      "alwaysOutputData": true,
+      "notes": "الطلبات اللي اتعلّمت تجريبية في سجل P1-04 بتتستبعد من الأرقام.",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "كل يوم 10 الصبح (القاهرة)": {
+      "main": [
+        [
+          {
+            "node": "قراءة مصروف الإعلانات (rive_ad_spend)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تشغيل يدوي": {
+      "main": [
+        [
+          {
+            "node": "قراءة مصروف الإعلانات (rive_ad_spend)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة مصروف الإعلانات (rive_ad_spend)": {
+      "main": [
+        [
+          {
+            "node": "قراءة الطلبات التجريبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حساب أرقام الإعلانات": {
+      "main": [
+        [
+          {
+            "node": "تقرير؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تقرير؟": {
+      "main": [
+        [
+          {
+            "node": "تليجرام: أرقام الإعلانات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تسليم لـ P1-05 (موزّع التنبيهات)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة الطلبات التجريبية": {
+      "main": [
+        [
+          {
+            "node": "حساب أرقام الإعلانات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfp108"
+  },
+  "pinData": {},
+  "id": "wfp110"
+}

@@ -1,0 +1,33 @@
+name: Secret scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Least privilege: read-only (SUPPLY-01).
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Pinned version + sha256 of the official release tarball (gitleaks_8.28.0_checksums.txt). No third-party action, no licence key.
+      - name: Install gitleaks 8.28.0
+        run: |
+          curl -sSfL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz
+          echo "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+          ./gitleaks version
+
+      # Whole git history, not only the current files. Findings are redacted in the log; the allowlist lives in .gitleaks.toml.
+      - name: Scan full history
+        run: ./gitleaks detect --log-opts="--all" --redact --no-banner -c .gitleaks.toml
