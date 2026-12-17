@@ -5,7 +5,10 @@
 # and waits while you add each public key in GitHub (repo > Settings > Deploy keys).
 # Safe to run again.
 set -euo pipefail
-OWNER="${RIVE_GITHUB_OWNER:-hassanmohamed16y-stack}"; REPO_SUFFIX="${RIVE_REPO_SUFFIX--2}"; BASE=/opt/rive; DEPLOY="$BASE/rive-backend/deploy"
+OWNER="${RIVE_GITHUB_OWNER:-hassanmohamed16y-stack}"; REPO_SUFFIX="${RIVE_REPO_SUFFIX:-}"; BASE=/opt/rive; DEPLOY="$BASE/rive-backend/deploy"
+# The folders on the server keep their old plain names; the GitHub repositories are named differently.
+github_repo() { case "$1" in rive-backend) echo rive-api ;; rive-admin) echo rive-dashboard ;; rive-store) echo rive-storefront ;; *) echo "$1" ;; esac; }
+
 say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31mXX %s\033[0m\n' "$*"; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "شغّل السكربت كـ root"
@@ -19,10 +22,10 @@ for REPO in rive-admin rive-store; do
     say "مفتاح القراءة لـ $REPO"
     echo "انسخ السطر ده كله (بيبدأ بـ ssh-ed25519):"; echo
     cat "$KEY.pub"; echo
-    echo "ضيفه في GitHub: github.com/$OWNER/$REPO$REPO_SUFFIX/settings/keys/new"
+    echo "ضيفه في GitHub: github.com/$OWNER/$(github_repo "$REPO")$REPO_SUFFIX/settings/keys/new"
     echo "Title: rive-server  (من غير علامة Allow write access) ثم Add key."
     read -r -p "اضغط Enter بعد ما تضيفه: " _
-    GIT_SSH_COMMAND="$SSHCMD" git clone -q --branch main "git@github.com:$OWNER/$REPO$REPO_SUFFIX.git" "$BASE/$REPO" \
+    GIT_SSH_COMMAND="$SSHCMD" git clone -q --branch main "git@github.com:$OWNER/$(github_repo "$REPO")$REPO_SUFFIX.git" "$BASE/$REPO" \
       || die "تعذّر تحميل $REPO. اتأكد إن المفتاح اتضاف على الريبو ده بالذات."
   fi
   git -C "$BASE/$REPO" config core.sshCommand "$SSHCMD"

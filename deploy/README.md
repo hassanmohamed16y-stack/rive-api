@@ -23,7 +23,7 @@
 ## 3) مفتاح قراءة من GitHub
 الأدمن والمتجر ريبوهات خاصة، فالسيرفر محتاج مفتاح قراءة بس:
 1. GitHub > Settings > Developer settings > Personal access tokens > **Fine-grained tokens** > Generate.
-2. Repository access: اختار الثلاث ريبوهات (`rive-backend`, `rive-admin`, `rive-store`).
+2. Repository access: اختار الثلاث ريبوهات (`rive-api`, `rive-dashboard`, `rive-storefront`).
 3. Permissions > Repository > **Contents: Read-only**.
 4. انسخ المفتاح (بيظهر مرة واحدة).
 
