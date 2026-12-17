@@ -6,11 +6,11 @@ The RESTful API backend service for the **RIVÉ** luxury e-commerce platform. Bu
 
 ## 📌 Overview & Ecosystem Architecture
 
-`rive-backend` serves as the centralized core API engine for the entire RIVÉ platform ecosystem:
+`rive-api` (the folder is called `rive-backend` on the server) serves as the centralized core API engine for the entire RIVÉ platform ecosystem:
 
-- **Storefront Client (`rive-storefront`)**: Public customer-facing luxury e-commerce web application. Interacts with `rive-backend` for product browsing, cart handling, checkout session creation, customer authentication, and order status tracking.
-- **Admin Dashboard (`rive-admin`)**: Internal administrative web interface used by operations, managers, and admins. Interacts with `rive-backend` for product management, category configuration, inventory management, order status transitions, refunds, and audit log inspection.
-- **`rive-backend` (This repository)**: Encapsulates all domain business logic, data persistence, payment processing via Paymob (card payments gate is OFF by default, plus COD / InstaPay / Vodafone Cash), media file uploads via Cloudinary, transactional emails via Resend, inventory reservations, order lifecycle management, and role-based security.
+- **Storefront Client (`rive-storefront`)**: Public customer-facing luxury e-commerce web application. Interacts with `rive-api` for product browsing, cart handling, checkout session creation, customer authentication, and order status tracking.
+- **Admin Dashboard (`rive-dashboard`)**: Internal administrative web interface used by operations, managers, and admins. Interacts with `rive-api` for product management, category configuration, inventory management, order status transitions, refunds, and audit log inspection.
+- **`rive-api` (This repository)**: Encapsulates all domain business logic, data persistence, payment processing via Paymob (card payments gate is OFF by default, plus COD / InstaPay / Vodafone Cash), media file uploads via Cloudinary, transactional emails via Resend, inventory reservations, order lifecycle management, and role-based security.
 
 ---
 
@@ -94,7 +94,7 @@ rive-api/
 │   ├── app.config.ts     # Global NestJS configuration (CORS, pipes, helmet, Swagger when enabled)
 │   ├── app.module.ts     # Root module
 │   └── main.ts           # Entry point
-├── contracts/            # API contract artifacts shared with rive-admin / rive-store (generated; do not edit by hand)
+├── contracts/            # API contract artifacts shared with rive-dashboard / rive-storefront (generated; do not edit by hand)
 ├── scripts/              # helper scripts: see scripts/README.md
 ├── deploy/               # self-host deployment (docker compose, setup scripts, n8n workflows): see deploy/README.md
 ├── docs/                 # documentation: start at docs/INDEX.md

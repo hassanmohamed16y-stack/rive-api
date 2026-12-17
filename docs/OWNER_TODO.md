@@ -37,3 +37,7 @@ Things only you can do. Nobody else can, and the code cannot guess them. Tick th
 22. **Staff who confirm payments:** the new permission "confirm payment receipt" goes only to the owner by default. Tick it for any staff role that must confirm bank transfers or cash collected.
 23. **Switches to turn on only after the real Paymob sandbox test:** `RETURN_AUTO_CLOSE_ON_REFUND` and `PAYMOB_PARTIAL_REFUND_RECONCILE` (both off now; see section 10 of the day-one checklist).
 24. ~~Original audit list (A5)~~ Closed on 17 Dec 2026: the nine items are closed without implementation (see HANDOVER, section 6).
+25. **Open the shop:** a new database starts with maintenance mode ON. Turn it off in the dashboard (Settings) once the day-one checks pass.
+26. **Search engines:** the site is hidden from search engines until you decide (`SEARCH_INDEXING_ENABLED`, see day-one checklist section 14, item 3).
+27. **Campaign tags and the cookie banner:** ad campaign tags (utm) are now saved and attached to orders only for visitors who press "agree". Ad reports will count only those visitors; this is intended.
+

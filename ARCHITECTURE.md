@@ -1,6 +1,6 @@
-# Architecture Overview — `rive-backend`
+# Architecture Overview — `rive-api`
 
-This document provides a high-level architectural overview of `rive-backend`, explaining data flow, component interactions, external service integrations, core business domain logic, and security mechanisms.
+This document provides a high-level architectural overview of `rive-api`, explaining data flow, component interactions, external service integrations, core business domain logic, and security mechanisms.
 
 ---
 

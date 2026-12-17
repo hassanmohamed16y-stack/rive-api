@@ -6,7 +6,7 @@
 node scripts/sbom-licenses.cjs        # writes sbom.cdx.json (CycloneDX, production dependencies only) and prints the licence summary
 ```
 
-Result on this repo (280 production components): MIT 226, Apache-2.0 30, ISC 9, BSD-family 6, MPL-2.0 1 (`web-push`), others are single packages.
+Result on this repo (410 production components, 17 Dec 2026): MIT 315, Apache-2.0 42, ISC 29, BSD-family 7, MPL-2.0 1 (`web-push`), others are single packages.
 `jszip` is "MIT OR GPL-3.0-or-later": we use it under MIT. The script exits 1 for copyleft with no permissive option, or for a package with no licence data that nobody has reviewed.
 
 Three packages carry no licence field: `pause`, `png-js`, `thirty-two`. `png-js` and `thirty-two` ship a permissive LICENSE file; `pause` ships none (its upstream is MIT, **not verified from inside the package**). They are listed in `REVIEWED` in the script with that note. If the owner wants certainty about `pause`, replace it (it is a tiny helper).

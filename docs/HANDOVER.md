@@ -1,14 +1,16 @@
 # Handover
 
-Read this first. It is written for someone who joins in January and has not seen the project. Last updated: 2026-12-16 (phase 7, after the post-merge audit).
+Read this first. It is written for someone who joins in January and has not seen the project. Last updated: 2026-12-17 (final audit).
 
-Three private repositories, base branch `main`: `rive-api` (this one), `rive-dashboard`, `rive-storefront`. Everything described below is merged into `main` of each and green locally. The assistant never merges: the owner reviews and merges every PR. The old repositories without `-2` are archived: do not touch them.
+Three private repositories, base branch `main`: `rive-api` (this one), `rive-dashboard`, `rive-storefront`. Everything described below is merged into `main` of each and green locally. The owner reviews and merges every change. The old repositories without `-2` are archived: do not touch them.
 
 ## 1. What the system is
+**Names.** GitHub repositories: `rive-api`, `rive-dashboard`, `rive-storefront`. On the server (`/opt/rive/`) the same three are checked out in folders called `rive-backend`, `rive-admin` and `rive-store`; `deploy/setup.sh` and `deploy/add-web.sh` map the names. The other repositories whose names end in `-2`, and the ones without the suffix, are retired: do not deploy from them.
+
 Caddy (HTTPS, headers, rate limits; hides `/api/v1/internal/*` and `/api/v1/agent/*`) in front of three apps:
 **store** (Next.js, port 3000), **admin** (Vite SPA behind unprivileged nginx, 8080) and **backend** (NestJS + Prisma, 3000) on **PostgreSQL 16**.
 **n8n** (automation, own database role) talks to the backend over an internal network with a scoped agent token. A `cron` container calls internal backend endpoints; a `backup` container dumps the database daily.
-Everything is `deploy/docker-compose.yml`. Contracts shared between repos live in `contracts/` (backend) with byte-identical copies in admin (`e2e/`) and store (`contracts/`); tests in every repo compare versions and hashes (current: api-routes v16, product-list v2, admin-semantics v1).
+Everything is `deploy/docker-compose.yml`. Contracts shared between repos live in `contracts/` (backend) with byte-identical copies in admin (`e2e/`) and store (`contracts/`); tests in every repo compare versions and hashes (current: api-routes v21, product-list v2, admin-semantics v1).
 
 Launch posture (all enforced in code, not only in documents):
 - Guest checkout only. `CUSTOMER_REGISTRATION_ENABLED` is off, so customer sign-up is refused.
