@@ -5,7 +5,9 @@
 set -euo pipefail
 
 OWNER="${RIVE_GITHUB_OWNER:-hassanmohamed16y-stack}"
-REPO_SUFFIX="${RIVE_REPO_SUFFIX--2}"   # GitHub repo = <name>${REPO_SUFFIX} (rive-api ...); the folder on the server keeps the plain name
+REPO_SUFFIX="${RIVE_REPO_SUFFIX:-}"   # optional text added to every GitHub repository name (empty by default)
+# The folders on the server keep their old plain names; the GitHub repositories are named differently.
+github_repo() { case "$1" in rive-backend) echo rive-api ;; rive-admin) echo rive-dashboard ;; rive-store) echo rive-storefront ;; *) echo "$1" ;; esac; }
 BASE=/opt/rive
 DEPLOY="$BASE/rive-backend/deploy"
 ENV_FILE="$DEPLOY/.env"
@@ -58,10 +60,10 @@ git_auth() {
     GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" git "$@"
 }
 for REPO in rive-backend rive-admin rive-store; do
-  URL="https://github.com/${OWNER}/${REPO}${REPO_SUFFIX}.git"
+  URL="https://github.com/${OWNER}/$(github_repo "$REPO")${REPO_SUFFIX}.git"
   if [ -d "$BASE/$REPO/.git" ]; then
     # Also removes a token an older run of this script left in the URL.
-    git -C "$BASE/$REPO" remote set-url origin "https://github.com/${OWNER}/${REPO}${REPO_SUFFIX}.git"
+    git -C "$BASE/$REPO" remote set-url origin "https://github.com/${OWNER}/$(github_repo "$REPO")${REPO_SUFFIX}.git"
     git_auth -C "$BASE/$REPO" pull -q --ff-only origin main
   else
     git_auth clone -q --branch main "$URL" "$BASE/$REPO" || die "تعذر تحميل $REPO — اتأكد إن الـ token ليه صلاحية قراءة على الريبو ده"

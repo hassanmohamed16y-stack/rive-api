@@ -6,7 +6,7 @@
 set -euo pipefail
 
 OWNER="${RIVE_GITHUB_OWNER:-hassanmohamed16y-stack}"
-REPO_SUFFIX="${RIVE_REPO_SUFFIX--2}"   # GitHub repo = rive-backend${REPO_SUFFIX}; the folder on the server keeps the plain name
+REPO_SUFFIX="${RIVE_REPO_SUFFIX:-}"   # optional text added to the GitHub repository name (empty by default)
 BASE=/opt/rive
 REPO_DIR="$BASE/rive-backend"
 DEPLOY="$REPO_DIR/deploy"
@@ -43,7 +43,7 @@ mkdir -p "$BASE"
 if [ -d "$REPO_DIR/.git" ]; then
   git -C "$REPO_DIR" fetch -q origin "$BRANCH" && git -C "$REPO_DIR" checkout -q "$BRANCH" && git -C "$REPO_DIR" pull -q --ff-only origin "$BRANCH"
 else
-  git clone -q --branch "$BRANCH" "https://github.com/${OWNER}/rive-backend${REPO_SUFFIX}.git" "$REPO_DIR"
+  git clone -q --branch "$BRANCH" "https://github.com/${OWNER}/rive-api${REPO_SUFFIX}.git" "$REPO_DIR"
 fi
 
 say "4/6 الإعدادات"
