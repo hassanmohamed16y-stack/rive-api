@@ -109,7 +109,6 @@ export class ProductsService {
       // Arabic digits), so spelling variants find each other and a trigram index serves the LIKE. Latin text is matched
       // case-insensitively as before. The matching ids are selected first and the usual filters, sort and paging apply to them.
       // chr(31) separates the three fields in the stored text, so a typed control character is dropped, never matched.
-      // eslint-disable-next-line no-control-regex
       const folded = escapeLike(foldArabic(searchTerm).replace(/[\u0000-\u001f]/g, ""));
       if (folded) {
         const pattern = `%${folded}%`;

@@ -29,6 +29,8 @@ export function getTwoFactorEncryptionKey(
   throw new Error("TWO_FACTOR_ENCRYPTION_KEY must be exactly 32 bytes (64 hex chars, base64, or 32 raw bytes)");
 }
 
+const GCM_TAG_BYTES = 16;
+
 export function isTwoFactorConfigured(rawKey: string | undefined = process.env.TWO_FACTOR_ENCRYPTION_KEY): boolean {
   try {
     return getTwoFactorEncryptionKey(rawKey) !== null;
@@ -47,7 +49,7 @@ export function encryptTwoFactorSecret(
   }
 
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv, { authTagLength: GCM_TAG_BYTES });
   let encrypted = cipher.update(secret, "utf8", "hex");
   encrypted += cipher.final("hex");
   const authTag = cipher.getAuthTag().toString("hex");
@@ -73,7 +75,12 @@ export function decryptTwoFactorSecret(
   const authTag = Buffer.from(parts[2], "hex");
   const ciphertextHex = parts[3];
 
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+  // Only a full-length tag is accepted: a shortened tag would weaken the integrity check.
+  if (authTag.length !== GCM_TAG_BYTES) {
+    throw new Error("Invalid encrypted TOTP secret format");
+  }
+
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, { authTagLength: GCM_TAG_BYTES });
   decipher.setAuthTag(authTag);
   let decrypted = decipher.update(ciphertextHex, "hex", "utf8");
   decrypted += decipher.final("utf8");
