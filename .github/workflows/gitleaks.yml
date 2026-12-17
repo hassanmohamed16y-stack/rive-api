@@ -30,4 +30,4 @@ jobs:
 
       # Whole git history, not only the current files. Findings are redacted in the log; the allowlist lives in .gitleaks.toml.
       - name: Scan full history
-        run: ./gitleaks detect --log-opts="--all" --redact --no-banner -c .gitleaks.toml
+        run: ./gitleaks detect --log-opts="--all" --redact -v --no-banner -c .gitleaks.toml
