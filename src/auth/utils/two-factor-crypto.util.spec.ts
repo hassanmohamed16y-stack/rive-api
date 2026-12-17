@@ -39,6 +39,16 @@ describe("TwoFactorCryptoUtil", () => {
     expect(decrypted).toBe(plainSecret);
   });
 
+  it("rejects a shortened auth tag", () => {
+    const encrypted = encryptTwoFactorSecret("JBSWY3DPEHPK3PXP", validHexKey);
+    const [v, iv, tag, data] = encrypted.split(":");
+    expect(tag).toHaveLength(32);
+    expect(() => decryptTwoFactorSecret([v, iv, tag.slice(0, 8), data].join(":"), validHexKey)).toThrow(
+      "Invalid encrypted TOTP secret format",
+    );
+    expect(() => decryptTwoFactorSecret([v, iv, "", data].join(":"), validHexKey)).toThrow();
+  });
+
   it("detects tampering with ciphertext or auth tag", () => {
     const plainSecret = "JBSWY3DPEHPK3PXP";
     const encrypted = encryptTwoFactorSecret(plainSecret, validHexKey);
