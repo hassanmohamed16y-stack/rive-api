@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 import { ThrottlerException } from "@nestjs/throttler";
 import { buildOrderSearchWhere } from "./order-search";
-import { CouponType, OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "../generated/prisma/client";
+import { OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "../generated/prisma/client";
 import { evaluateFraud, fraudConfigFromEnv, fraudNoteText } from "./fraud-rules";
 import { Decimal } from "@prisma/client/runtime/client";
 import { CreateManualOrderDto } from "./dto/create-manual-order.dto";
@@ -32,6 +32,7 @@ import {
 } from "../common/utils/order-ownership";
 import { isPrismaErrorCode } from "../common/utils/prisma-error";
 import { timingSafeStringEqual } from "../common/utils/timing-safe-compare";
+import { computeCouponDiscount } from "../common/utils/coupon-discount";
 import { emailUsageKey } from "../common/utils/email-key";
 import { maskPhoneLast3, normalizeEgyptianPhone } from "../common/utils/phone-normalization";
 import { buildPaginationMeta, PaginationInput, resolvePagination } from "../common/utils/pagination";
@@ -589,12 +590,8 @@ export class OrdersService implements OnModuleInit {
               ? (coupon.value as any).toNumber()
               : Number(coupon.value);
 
-          if (coupon.type === CouponType.PERCENTAGE) {
-            // Never more than the goods total, even for an old >100% coupon.
-            discount = Decimal.min(subtotal.times(new Decimal(couponVal)).dividedBy(100), subtotal);
-          } else {
-            discount = Decimal.min(new Decimal(couponVal), subtotal);
-          }
+          // Never more than the goods total, even for an old >100% coupon; rounded to the piaster before the total is built.
+          discount = computeCouponDiscount(subtotal, coupon.type, couponVal);
         }
 
         if (!dto.shippingCity || !dto.shippingCity.trim()) {

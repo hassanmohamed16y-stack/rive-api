@@ -4,6 +4,7 @@ import { Decimal } from "@prisma/client/runtime/client";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { buildPaginationMeta, PaginationInput, resolvePagination } from "../common/utils/pagination";
 import { isPrismaErrorCode } from "../common/utils/prisma-error";
+import { computeCouponDiscount } from "../common/utils/coupon-discount";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateCouponDto } from "./dto/create-coupon.dto";
 import { UpdateCouponDto } from "./dto/update-coupon.dto";
@@ -165,12 +166,7 @@ export class CouponsService {
         ? (coupon.value as any).toNumber()
         : Number(coupon.value);
 
-    let discountAmount = new Decimal(0);
-    if (coupon.type === CouponType.PERCENTAGE) {
-      discountAmount = Decimal.min(subtotal.times(new Decimal(couponVal)).dividedBy(100), subtotal);
-    } else {
-      discountAmount = Decimal.min(new Decimal(couponVal), subtotal);
-    }
+    const discountAmount = computeCouponDiscount(subtotal, coupon.type, couponVal);
 
     return {
       valid: true,
