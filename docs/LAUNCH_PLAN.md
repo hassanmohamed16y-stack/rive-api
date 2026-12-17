@@ -4,7 +4,7 @@ Stages, with the condition to enter each one. A stage is not skipped because the
 **SERVER** needs a real server; everything else the engineering side can show with evidence (PRs, test output).
 
 ## Stage 0: now (private repos, local proof)
-Done by the assistant, with evidence in each PR: the full stack runs from zero (`docs/RUNBOOK_LOCAL_STACK.md`), deployment package hardened (`docs/DEPLOY_STAGING.md`),
+Done, with evidence in each PR: the full stack runs from zero (`docs/RUNBOOK_LOCAL_STACK.md`), deployment package hardened (`docs/DEPLOY_STAGING.md`),
 backup + restore drill (`docs/RUNBOOK_BACKUP_RESTORE.md`), load baseline (`docs/CAPACITY_BASELINE.md`), incident playbook (`docs/INCIDENT_PLAYBOOK.md`).
 **Exit:** every Phase 6A PR reviewed; the owner decides which to merge. GitHub CI is waiting on the billing problem (or a short public window): re-run CI on the PRs listed in the final report.
 

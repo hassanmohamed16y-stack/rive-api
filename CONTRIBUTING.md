@@ -1,4 +1,4 @@
-# Contributing to `rive-backend`
+# Contributing to `rive-api`
 
 Thank you for contributing to the RIVÉ backend codebase! This guide explains our development standards, branch conventions, testing practices, and Pull Request (PR) workflow so you can work confidently and efficiently.
 
