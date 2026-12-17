@@ -25,3 +25,6 @@ c58972a0fe716c955eef5baf996a34d8ab06ade3:src/security/db-transfer-scripts.spec.t
 c58972a0fe716c955eef5baf996a34d8ab06ade3:docs/ENV_VARIABLES.md:rive-db-url-with-password:52
 # Triage 2026-12-17: fixed throwaway JWT secret that the integration test sets on process.env for itself. Real secret: no.
 c58972a0fe716c955eef5baf996a34d8ab06ade3:src/visits/visits.db.integration.spec.ts:generic-api-key:24
+# Placeholder database URL examples in the env registry (user/host are literal placeholders). Real secret: no.
+c58972a0fe716c955eef5baf996a34d8ab06ade3:scripts/env-registry.json:rive-db-url-with-password:254
+c58972a0fe716c955eef5baf996a34d8ab06ade3:scripts/env-registry.json:rive-db-url-with-password:264
