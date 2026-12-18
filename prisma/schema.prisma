@@ -211,6 +211,8 @@ model Category {
   products    Product[]
 
   @@index([isFeatured])
+  @@index([updatedById])
+  @@index([createdById])
 }
 
 model Collection {
@@ -283,6 +285,8 @@ model Product {
   @@index([shortDescription(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_searchText_trgm_idx")
   slugHistory      ProductSlugHistory[]
+  @@index([updatedById])
+  @@index([createdById])
 }
 
 /// Purchase cost per product. Kept in its own table on purpose: public product
@@ -459,6 +463,7 @@ model Order {
   @@index([shippingPhone(ops: raw("gin_trgm_ops"))], type: Gin, map: "Order_shippingPhone_trgm_idx")
   @@index([couponId])
   @@index([createdAt(sort: Desc)])
+  @@index([updatedById])
 }
 
 model OrderItem {
@@ -557,6 +562,7 @@ model Refund {
   @@index([orderId])
   @@index([status, updatedAt])
   @@index([returnRequestId])
+  @@index([requestedById])
 }
 
 enum NotificationOutboxStatus {
@@ -817,6 +823,7 @@ model GuestSessionEntry {
   @@unique([sessionHash, orderNumber])
   @@index([sessionHash, createdAt])
   @@index([expiresAt])
+  @@index([orderId])
 }
 
 model OrderStatusHistory {
@@ -845,6 +852,7 @@ model Review {
 
   @@index([productId])
   @@index([isApproved])
+  @@index([customerId])
 }
 
 model WishlistItem {
@@ -857,6 +865,7 @@ model WishlistItem {
 
   @@unique([customerId, productId])
   @@index([customerId])
+  @@index([productId])
 }
 
 model ListType {
@@ -939,6 +948,7 @@ model PendingApproval {
 
   @@index([workflowId])
   @@index([status])
+  @@index([resolvedByUserId])
 }
 
 model MessageTemplate {
