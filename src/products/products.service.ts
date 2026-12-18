@@ -107,18 +107,13 @@ export class ProductsService {
       // T9: Arabic-aware matching. "Product"."searchText" is the folded name + description + shortDescription kept by PostgreSQL
       // (migration 20261218000000_product_search_text, same rules as foldArabic: diacritics, tatweel, alef/yaa/taa-marbuta variants,
       // Arabic digits), so spelling variants find each other and a trigram index serves the LIKE. Latin text is matched
-      // case-insensitively as before. The matching ids are selected first and the usual filters, sort and paging apply to them.
+      // case-insensitively as before. The match is one more condition of the list query itself, so it is combined with the other filters,
+      // the sort, the page and the total by the database: no list of ids is read first, however many products the term matches.
       // chr(31) separates the three fields in the stored text, so a typed control character is dropped, never matched.
-      const folded = escapeLike(foldArabic(searchTerm).replace(/[\u0000-\u001f]/g, ""));
+      const folded = foldArabic(searchTerm).replace(/[\u0000-\u001f]/g, "");
       if (folded) {
-        const pattern = `%${folded}%`;
-        const matches = await this.prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-          SELECT "id" FROM "Product"
-          WHERE "deletedAt" IS NULL AND "searchText" LIKE ${pattern}
-          LIMIT 5000`);
-        const ids = matches.map((m) => m.id);
-        const existing = (where.id as { in?: string[] } | undefined)?.in;
-        where.id = { in: existing ? ids.filter((id) => existing.includes(id)) : ids };
+        const and = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : [];
+        where.AND = [...and, { searchText: { contains: escapeLike(folded) } }];
       }
     }
 

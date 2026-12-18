@@ -177,7 +177,10 @@ describe("ProductsService.findAll sorting (database query)", () => {
     expect(args.where.category).toEqual({ slug: "dresses" });
     expect(args.where.price).toEqual({ lte: 900, gte: 100 });
     expect(args.where.isFeatured).toBe(true);
-    expect(args.where.id).toEqual({ in: ["p-match"] }); // T9: the search selects matching ids first (Arabic-aware)
+    // T9: the Arabic-aware match is one more condition of the list query (no id list is read first)
+    expect(args.where.AND).toEqual([{ searchText: { contains: "x" } }]);
+    expect(args.where.id).toBeUndefined();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
     expect(args.orderBy[0]).toEqual({ name: "asc" });
   });
 
