@@ -28,6 +28,7 @@ import { PaymentService } from "./payment.service";
 import { PaymobService } from "./paymob.service";
 import { getPaymobWebhookThrottleLimit } from "../common/utils/throttling";
 import { orderActorFromUser } from "../common/utils/order-ownership";
+import { guestSessionHashFromHeader } from "../guest-sessions/guest-session-id";
 
 /** P2b-S1-006: per-IP ceiling for the provider callback route (it used to be unlimited). Default 120, set with PAYMOB_WEBHOOK_THROTTLE_LIMIT. */
 export const PAYMOB_WEBHOOK_THROTTLE_LIMIT = getPaymobWebhookThrottleLimit();
@@ -47,6 +48,12 @@ export class PaymentController {
     name: "X-Order-Access-Token",
     required: false,
     description: "Required for guest order checkout.",
+  })
+  @ApiHeader({
+    name: "X-Guest-Session",
+    required: false,
+    description:
+      "Opaque guest browser session id (sent by the storefront server) as an alternative to the access token.",
   })
   @Post("create-checkout-session")
   @ApiOperation({
@@ -78,6 +85,7 @@ export class PaymentController {
       orderActorFromUser(
         req.user,
         typeof req.headers?.["x-order-access-token"] === "string" ? req.headers["x-order-access-token"] : undefined,
+        guestSessionHashFromHeader(req.headers?.["x-guest-session"]),
       ),
     );
   }

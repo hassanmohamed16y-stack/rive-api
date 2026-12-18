@@ -1,4 +1,5 @@
 /** P3 batch 3.3, P2-E-001: the guest session table keeps no copy of the order's access token and is purged daily. */
+import { hashGuestToken } from "../common/utils/order-ownership";
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -23,7 +24,7 @@ describe("GuestSessionsService (no token copy)", () => {
         findUnique: jest.fn().mockResolvedValue({
           id: "o1",
           userId: null,
-          guestAccessToken: "the-order-token-value",
+          guestAccessTokenHash: hashGuestToken("the-order-token-value"),
           guestAccessTokenExpiresAt: new Date(Date.now() + 86_400_000),
         }),
       },
@@ -36,32 +37,42 @@ describe("GuestSessionsService (no token copy)", () => {
     expect(JSON.stringify(call)).not.toContain("the-order-token-value");
   });
 
-  it("list returns the token read from the order itself, and skips entries whose order token has expired", async () => {
+  it("list returns no token, and skips entries whose order token has expired", async () => {
     const prisma: any = {
       guestSessionEntry: {
         findMany: jest.fn().mockResolvedValue([
           {
             orderNumber: "RIV-1",
             orderId: "o1",
-            order: { guestAccessToken: "tok-1", guestAccessTokenExpiresAt: new Date(Date.now() + 86_400_000) },
+            order: {
+              guestAccessTokenHash: hashGuestToken("tok-1"),
+              guestAccessTokenExpiresAt: new Date(Date.now() + 86_400_000),
+            },
           },
           {
             orderNumber: "RIV-2",
             orderId: "o2",
-            order: { guestAccessToken: "tok-2", guestAccessTokenExpiresAt: new Date(Date.now() - 1000) },
+            order: {
+              guestAccessTokenHash: hashGuestToken("tok-2"),
+              guestAccessTokenExpiresAt: new Date(Date.now() - 1000),
+            },
           },
           // P2-B-004: a token with no expiry date is skipped
           {
             orderNumber: "RIV-4",
             orderId: "o4",
-            order: { guestAccessToken: "tok-4", guestAccessTokenExpiresAt: null },
+            order: { guestAccessTokenHash: hashGuestToken("tok-4"), guestAccessTokenExpiresAt: null },
           },
-          { orderNumber: "RIV-3", orderId: "o3", order: { guestAccessToken: null, guestAccessTokenExpiresAt: null } },
+          {
+            orderNumber: "RIV-3",
+            orderId: "o3",
+            order: { guestAccessTokenHash: null, guestAccessTokenExpiresAt: null },
+          },
         ]),
       },
     };
     await expect(new GuestSessionsService(prisma).list(SID)).resolves.toEqual([
-      { orderNumber: "RIV-1", orderId: "o1", token: "tok-1" },
+      { orderNumber: "RIV-1", orderId: "o1" },
     ]);
   });
 });

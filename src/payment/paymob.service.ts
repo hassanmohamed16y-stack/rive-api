@@ -336,7 +336,13 @@ export class PaymobService {
     if (!first) {
       throw new NotFoundException("Order not found");
     }
-    if (!mayAccessAnyOrder(actor, "orders.update_status") && !isOrderOwnedByActor(first, actor)) {
+    if (
+      !mayAccessAnyOrder(actor, "orders.update_status") &&
+      !isOrderOwnedByActor(
+        first,
+        actor?.guestSessionHash ? await this.ordersService.withGuestSessionGrant(actor, first.id) : actor,
+      )
+    ) {
       throw new ForbiddenException("You do not have permission to checkout this order");
     }
     // Only when the order really expired is it read again; otherwise the first read is current.

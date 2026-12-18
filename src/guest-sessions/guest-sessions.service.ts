@@ -1,28 +1,26 @@
 import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
-import { createHash } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { isOrderOwnedByActor } from "../common/utils/order-ownership";
+import { GUEST_SESSION_ID, hashSessionId } from "./guest-session-id";
+
+export { hashSessionId };
 
 /** RIV-REV-090. Opaque browser session id -> the orders that browser may open. */
 export const MAX_GUEST_SESSION_ENTRIES = 10;
 export const GUEST_SESSION_TTL_DAYS = 30;
-/** An opaque id must carry enough entropy to be unguessable (the store sends 32 random bytes, base64url = 43 chars). */
-const SESSION_ID = /^[A-Za-z0-9_-]{43,128}$/;
 
+/** What a browser session may open. No token is returned: the order is opened by sending the same X-Guest-Session header. */
 export interface GuestSessionEntryView {
   orderNumber: string;
   orderId: string;
-  token: string;
 }
-
-export const hashSessionId = (id: string): string => createHash("sha256").update(id, "utf8").digest("hex");
 
 @Injectable()
 export class GuestSessionsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private hashOf(sessionId: string | undefined): string {
-    if (!sessionId || !SESSION_ID.test(sessionId)) throw new BadRequestException("Invalid guest session");
+    if (!sessionId || !GUEST_SESSION_ID.test(sessionId)) throw new BadRequestException("Invalid guest session");
     return hashSessionId(sessionId);
   }
 
@@ -40,7 +38,7 @@ export class GuestSessionsService {
     const sessionHash = this.hashOf(sessionId);
     const order = await this.prisma.order.findUnique({
       where: { orderNumber },
-      select: { id: true, userId: true, guestAccessToken: true, guestAccessTokenExpiresAt: true },
+      select: { id: true, userId: true, guestAccessTokenHash: true, guestAccessTokenExpiresAt: true },
     });
     if (!order || !isOrderOwnedByActor(order, { guestAccessToken: token }, now))
       throw new UnauthorizedException("Invalid order access");
@@ -79,13 +77,13 @@ export class GuestSessionsService {
       select: {
         orderNumber: true,
         orderId: true,
-        order: { select: { guestAccessToken: true, guestAccessTokenExpiresAt: true } },
+        order: { select: { guestAccessTokenHash: true, guestAccessTokenExpiresAt: true } },
       },
     });
-    // P2-E-001: no token is kept here; it is read from the order itself, so a rotated or expired order token is honoured.
+    // No token is kept or returned (only its hash exists); an order whose token expired or was removed is left out of the list.
     return rows.flatMap((r) =>
-      r.order.guestAccessToken && !!r.order.guestAccessTokenExpiresAt && r.order.guestAccessTokenExpiresAt > now
-        ? [{ orderNumber: r.orderNumber, orderId: r.orderId, token: r.order.guestAccessToken }]
+      r.order.guestAccessTokenHash && !!r.order.guestAccessTokenExpiresAt && r.order.guestAccessTokenExpiresAt > now
+        ? [{ orderNumber: r.orderNumber, orderId: r.orderId }]
         : [],
     );
   }

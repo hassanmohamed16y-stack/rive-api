@@ -2,7 +2,11 @@
  * RIV-REV-075: the guest access token is the *customer's* bearer credential for a guest order.
  * Staff screens, exports and logs must never see it, so every admin order response passes through here.
  */
-export const GUEST_CREDENTIAL_KEYS: ReadonlySet<string> = new Set(["guestAccessToken", "guestAccessTokenExpiresAt"]);
+export const GUEST_CREDENTIAL_KEYS: ReadonlySet<string> = new Set([
+  "guestAccessToken",
+  "guestAccessTokenHash",
+  "guestAccessTokenExpiresAt",
+]);
 
 export function stripGuestCredentials<T>(value: T): T {
   if (Array.isArray(value)) return value.map((v) => stripGuestCredentials(v)) as unknown as T;

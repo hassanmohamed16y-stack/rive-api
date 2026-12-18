@@ -585,7 +585,7 @@ describeWithDatabase("Backend audit (E2E, real database)", () => {
       expect(created.status).toBe(201);
       const saved = await prisma.order.findUniqueOrThrow({ where: { id: created.body.id } });
       expect(saved.userId).toBe(me.id);
-      expect(saved.guestAccessToken).toBeNull();
+      expect(saved.guestAccessTokenHash).toBeNull();
 
       const mine = await request(server)
         .get(`/api/v1/orders/${created.body.orderNumber}`)

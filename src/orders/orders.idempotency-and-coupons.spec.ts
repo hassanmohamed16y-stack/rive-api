@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { hashGuestToken } from "../common/utils/order-ownership";
 import { ConflictException } from "@nestjs/common";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
@@ -51,7 +52,7 @@ function build(existing: Record<string, unknown> | null, coupon?: Record<string,
   };
   const prisma: any = {
     $transaction: (fn: (t: unknown) => unknown) => fn(tx),
-    order: { findUnique: jest.fn().mockResolvedValue(existing) },
+    order: { findUnique: jest.fn().mockResolvedValue(existing), update: jest.fn().mockResolvedValue({}) },
   };
   const service = new OrdersService(prisma, { record: jest.fn(), recordStrict: jest.fn() } as any);
   return { service, prisma, tx };
@@ -63,7 +64,7 @@ const existingOrder = (over: Record<string, unknown> = {}) => ({
   idempotencyKey: KEY,
   userId: null,
   shippingPhone: "+201012345678",
-  guestAccessToken: "secret-guest-token",
+  guestAccessTokenHash: hashGuestToken("secret-guest-token"),
   status: OrderStatus.PENDING,
   // what the first request stored (it must match baseDto for a true retry)
   customerName: "Aisha Rahman",
@@ -82,9 +83,17 @@ const existingOrder = (over: Record<string, unknown> = {}) => ({
 
 describe("OrdersService.create idempotency replay", () => {
   it("returns the original order to the same guest with the same phone (true retry)", async () => {
-    const { service, tx } = build(existingOrder());
+    const { service, tx, prisma } = build(existingOrder());
     const result = await service.create({ ...baseDto, idempotencyKey: KEY } as any);
-    expect(result).toMatchObject({ id: "o-1", guestAccessToken: "secret-guest-token" });
+    expect(result).toMatchObject({ id: "o-1" });
+    // only a hash is stored, so a replay hands out a fresh token (once) and replaces the stored hash with its hash
+    const fresh = (result as { guestAccessToken?: string }).guestAccessToken;
+    expect(fresh).toMatch(/^[0-9a-f]{64}$/);
+    expect(fresh).not.toBe("secret-guest-token");
+    expect(prisma.order.update).toHaveBeenCalledWith({
+      where: { id: "o-1" },
+      data: { guestAccessTokenHash: hashGuestToken(fresh as string) },
+    });
     expect(tx.productVariant.findMany).not.toHaveBeenCalled();
   });
 
@@ -110,19 +119,19 @@ describe("OrdersService.create idempotency replay", () => {
   });
 
   it("refuses a different user replaying another user's key", async () => {
-    const { service } = build(existingOrder({ userId: "user-1", guestAccessToken: null }));
+    const { service } = build(existingOrder({ userId: "user-1", guestAccessTokenHash: null }));
     await expect(service.create({ ...baseDto, idempotencyKey: KEY } as any, "user-2")).rejects.toThrow(
       ConflictException,
     );
   });
 
   it("refuses a guest replaying a logged-in user's key", async () => {
-    const { service } = build(existingOrder({ userId: "user-1", guestAccessToken: null }));
+    const { service } = build(existingOrder({ userId: "user-1", guestAccessTokenHash: null }));
     await expect(service.create({ ...baseDto, idempotencyKey: KEY } as any)).rejects.toThrow(ConflictException);
   });
 
   it("returns the order to its own logged-in owner", async () => {
-    const { service } = build(existingOrder({ userId: "user-1", guestAccessToken: null }));
+    const { service } = build(existingOrder({ userId: "user-1", guestAccessTokenHash: null }));
     await expect(service.create({ ...baseDto, idempotencyKey: KEY } as any, "user-1")).resolves.toMatchObject({
       id: "o-1",
     });
@@ -146,7 +155,7 @@ describe("B2: idempotency key and the payload of the order", () => {
 
   it("same key and the same order: replays the original, creates nothing", async () => {
     const { run, tx } = retry({});
-    await expect(run()).resolves.toMatchObject({ id: "o-1", guestAccessToken: "secret-guest-token" });
+    await expect(run()).resolves.toMatchObject({ id: "o-1" });
     expect(tx.order.create).not.toHaveBeenCalled();
   });
 
@@ -407,5 +416,33 @@ describe("OrdersService status changes are compare-and-set (no lost cancel)", ()
     );
     await expect(service.transitionStatus("o1", OrderStatus.PROCESSING, "admin")).rejects.toThrow(/changed meanwhile/);
     expect(tx.order.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+});
+
+describe("guest access token is stored as a hash", () => {
+  it("creation persists only the hash and hands the plain token back once", async () => {
+    const { service, tx } = build(null);
+    const result = (await service.create({ ...baseDto, idempotencyKey: undefined } as any)) as unknown as {
+      guestAccessToken?: string;
+    };
+    const data = tx.order.create.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty("guestAccessToken");
+    expect(result.guestAccessToken).toMatch(/^[0-9a-f]{64}$/);
+    expect(data.guestAccessTokenHash).toBe(hashGuestToken(result.guestAccessToken as string));
+    expect(data.guestAccessTokenHash).not.toBe(result.guestAccessToken);
+    expect(JSON.stringify(data)).not.toContain(result.guestAccessToken as string);
+  });
+
+  it("two orders get two different tokens", async () => {
+    const a = (await build(null).service.create({ ...baseDto } as any)) as unknown as { guestAccessToken?: string };
+    const b = (await build(null).service.create({ ...baseDto } as any)) as unknown as { guestAccessToken?: string };
+    expect(a.guestAccessToken).not.toBe(b.guestAccessToken);
+  });
+
+  it("a signed-in customer's order gets no guest token and no hash", async () => {
+    const { service, tx } = build(null);
+    const result = (await service.create({ ...baseDto } as any, "user-1")) as unknown as { guestAccessToken?: string };
+    expect(result.guestAccessToken).toBeUndefined();
+    expect(tx.order.create.mock.calls[0][0].data.guestAccessTokenHash).toBeUndefined();
   });
 });

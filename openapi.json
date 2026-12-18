@@ -8420,6 +8420,15 @@
             }
           },
           {
+            "name": "X-Guest-Session",
+            "in": "header",
+            "description": "Opaque guest browser session id (sent by the storefront server) as an alternative to the access token.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "X-Order-Access-Token",
             "in": "header",
             "description": "Required to access a guest order.",
@@ -8456,6 +8465,15 @@
             "name": "orderNumber",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Guest-Session",
+            "in": "header",
+            "description": "Opaque guest browser session id (sent by the storefront server) as an alternative to the access token.",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -8500,6 +8518,15 @@
             "name": "orderNumber",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Guest-Session",
+            "in": "header",
+            "description": "Opaque guest browser session id (sent by the storefront server) as an alternative to the access token.",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -9706,6 +9733,15 @@
       "post": {
         "operationId": "PaymentController_createCheckoutSession",
         "parameters": [
+          {
+            "name": "X-Guest-Session",
+            "in": "header",
+            "description": "Opaque guest browser session id (sent by the storefront server) as an alternative to the access token.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "X-Order-Access-Token",
             "in": "header",

@@ -27,7 +27,7 @@
 
 | الهيدر | الاستخدام | ملاحظة |
 |---|---|---|
-| `X-Order-Access-Token` | مطلوب عند جلب/إلغاء/دفع طلب أنشأه **ضيف** (بدون تسجيل دخول) عبر `GET /api/v1/orders/:orderNumber`, `POST /api/v1/orders/:orderNumber/cancel`, `POST /api/v1/payments/create-checkout-session` | يُعاد `guestAccessToken` مرة واحدة فقط عند إنشاء الطلب (`POST /api/v1/orders`) — يجب على الفرونت إند تخزينه (مثلًا في الجلسة/localStorage) لأنه لا يُعاد لاحقًا |
+| `X-Order-Access-Token` | مطلوب عند جلب/إلغاء/دفع طلب أنشأه **ضيف** (بدون تسجيل دخول) عبر `GET /api/v1/orders/:orderNumber`, `POST /api/v1/orders/:orderNumber/cancel`, `POST /api/v1/payments/create-checkout-session` | يُعاد `guestAccessToken` مرة واحدة فقط عند إنشاء الطلب (`POST /api/v1/orders`) — يجب على الفرونت إند تخزينه (مثلًا في الجلسة/localStorage) لأنه لا يُعاد لاحقًا. الخادم يحتفظ بتجزئة SHA-256 فقط. بديلًا عن الرمز، يقبل الخادم الهيدر `X-Guest-Session` (معرّف جلسة المتصفح الذي يرسله خادم المتجر) للطلبات المسجّلة في تلك الجلسة؛ و`GET /api/v1/guest-sessions/entries` لا يُرجع الرمز بعد الآن (رقم الطلب والمعرّف فقط) |
 | `x-internal-cron-secret` | مطلوب فقط لـ `POST /api/v1/internal/expire-reservations` | **للاستخدام الداخلي فقط** (cron/scheduler خارجي عبر `INTERNAL_CRON_SECRET`) — **لا يجب أبدًا استدعاؤه من الفرونت إند** أو كشف هذا السر في كود العميل |
 | `stripe-signature` | مطلوب فقط لـ `POST /api/v1/payments/webhook`، ويُرسَل حصريًا من Stripe نفسه | غير ذي صلة بالفرونت إند |
 
