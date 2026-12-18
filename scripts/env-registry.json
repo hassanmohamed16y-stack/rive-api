@@ -822,7 +822,7 @@
       "scope": "backend",
       "kind": "required",
       "secret": false,
-      "purpose": "Email of the first admin account created by seeding. No default: the owner chooses it (setup.sh asks; the setup-new-database workflow reads it from the production environment).",
+      "purpose": "Email of the first admin account created by seeding. No default: the owner chooses it (setup.sh asks).",
       "example": "owner@example.test",
       "deployed": true
     },

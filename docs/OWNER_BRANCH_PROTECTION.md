@@ -32,4 +32,4 @@
 
 ## ملحق (الدفعة 3.5 — P2-G-001): بيئة `production`
 - اسم الـ job المطلوب ما زال **`test`** (ملف `.github/workflows/test.yml`) — تم التحقق.
-- سير العمل `migrate-production` و`setup-new-database` و`add-governorates` صارت تستخدم `environment: production`. على الخطة المجانية لا تعمل «Required reviewers» للريبو الخاص، فالموافقة اليدوية على الترحيل تحتاج **GitHub Pro أيضًا**؛ أنشئ البيئة `production` (Settings ← Environments) وضع فيها `DATABASE_URL` كـ environment secret وفعّل Required reviewers بعد الترقية.
+- سير العمل `add-governorates` يستخدم `environment: production`. على الخطة المجانية لا تعمل «Required reviewers» للريبو الخاص، فالموافقة اليدوية على الترحيل تحتاج **GitHub Pro أيضًا**؛ أنشئ البيئة `production` (Settings ← Environments) وضع فيها `DATABASE_URL` كـ environment secret وفعّل Required reviewers بعد الترقية.

@@ -24,7 +24,7 @@
 | `PAYMOB_API_KEY` | backend | Paymob API secret key. | `<from Paymob dashboard>` | نعم | — |
 | `PAYMOB_HMAC_SECRET` | backend | Verifies Paymob webhook signatures. | `<from Paymob dashboard>` | نعم | — |
 | `PAYMOB_INTEGRATION_ID_CARD` | backend | Paymob card integration id (no built-in default). | `<integration id>` | لا | — |
-| `SEED_ADMIN_EMAIL` | backend | Email of the first admin account created by seeding. No default: the owner chooses it (setup.sh asks; the setup-new-database workflow reads it from the production environment). | `owner@example.test` | لا | نعم |
+| `SEED_ADMIN_EMAIL` | backend | Email of the first admin account created by seeding. No default: the owner chooses it (setup.sh asks). | `owner@example.test` | لا | نعم |
 
 ## مطلوبة عند استخدام الميزة (3)
 
