@@ -149,6 +149,26 @@ Run from a machine outside the server; stay inside your own domains.
 9. **Scan the images:** `bash deploy/scan-images.sh` (preflight with `DRY_RUN=1`).
 10. **After the CI window:** merge the three GitHub Actions update PRs (backend #51, admin #19, store #20) if their checks are green, then close the old Dependabot PRs.
 
+## 13b. Script policy of the store (nonce switch, off by default)
+The store's `Content-Security-Policy` allows inline scripts today. A nonce-based policy is built in and stays OFF until the owner switches it on after testing on the server. It is a build-time switch: `CSP_NONCE` in `deploy/.env` is passed to the store image build, and changing it needs a rebuild of the store image.
+
+| `CSP_NONCE` | Effect |
+|---|---|
+| empty (default) | No change: same header, pages cached. |
+| `report` | The nonce policy is sent as `Content-Security-Policy-Report-Only` next to the current policy. Nothing is blocked; the browser console lists what the nonce policy would block. |
+| `true` | The nonce policy is enforced. |
+
+Both non-empty values render every store page per request, so expect lower throughput than with cached pages. Measure it on this server before relying on it (`deploy/load-baseline.mjs`, local stack or staging host only).
+
+**Switch on, step by step**
+1. Put `CSP_NONCE=report` in `deploy/.env`, then `cd /opt/rive/rive-backend/deploy && docker compose -f docker-compose.lite.yml -f docker-compose.web.yml build store && docker compose -f docker-compose.lite.yml -f docker-compose.web.yml up -d store`.
+2. In a fresh browser profile open home, a product, cart, checkout, an order page, track and an info page, with the cookie choice on agree and on refuse. The console must show no `Content-Security-Policy-Report-Only` messages. `curl -sI https://<store-domain>/shop` must list both `content-security-policy` and `content-security-policy-report-only`.
+3. Measure throughput (see above). Decide whether it is acceptable.
+4. Put `CSP_NONCE=true` and rebuild the same way. Repeat the page check: no console errors, and with a Pixel ID set and the cookie choice on agree, the pixel request to the Meta host is sent. `curl -sI https://<store-domain>/shop` must list a single `content-security-policy` whose `script-src` has a `nonce-` value and no `unsafe-inline`.
+5. Keep watching the console and the order flow for a day.
+
+**Roll back:** empty `CSP_NONCE` (or remove the line) in `deploy/.env`, rebuild and restart the store as in step 1. The previous policy and cached pages return. Nothing in the database or the API changes either way.
+
 ## 14. Final-audit additions: checks that need the real server, a browser or real keys
 1. **Repository names at first deploy.** After `setup.sh`, run `git -C /opt/rive/rive-backend remote -v`, the same for `rive-admin` and `rive-store`. Expected: `.../rive-api.git`, `.../rive-dashboard.git`, `.../rive-storefront.git`, with no `-2` anywhere.
 2. **The store starts closed.** A new database has maintenance mode ON, so every public API call answers 503 until it is switched off. After the smoke tests, open the dashboard, Settings, turn maintenance mode off, then load the home page and a product page.

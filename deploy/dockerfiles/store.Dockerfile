@@ -6,8 +6,12 @@ RUN npm ci
 COPY . .
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_SEND_UTM=true
+# Script policy (store lib/csp.ts). Empty = unchanged: 'unsafe-inline' allowed, pages cached. "report" = nonce policy as Report-Only.
+# "true" = nonce policy enforced (pages rendered per request). Baked into the build, so changing it means rebuilding this image.
+ARG CSP_NONCE=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_SEND_UTM=$NEXT_PUBLIC_SEND_UTM
+ENV CSP_NONCE=$CSP_NONCE
 ENV NEXT_TELEMETRY_DISABLED=1
 # Dev dependencies are kept: `next start` loads next.config.ts at runtime.
 # Pages fetch the API while `next build` prerenders them. On a FIRST install (or a local test) no API is up yet, so the build would fail.

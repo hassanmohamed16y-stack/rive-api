@@ -138,6 +138,8 @@ services:
       args:
         NEXT_PUBLIC_API_URL: https://api.${DOMAIN}
         NEXT_PUBLIC_SEND_UTM: ${NEXT_PUBLIC_SEND_UTM:-true}
+        # Script policy of the store (empty = unchanged). report | true. Read at build time: change it, then rebuild the store image.
+        CSP_NONCE: ${CSP_NONCE:-}
         # 1 on a first install (no API running yet to prerender from); see dockerfiles/store.Dockerfile.
         USE_STUB_API: ${STORE_BUILD_USE_STUB_API:-0}
     environment:
