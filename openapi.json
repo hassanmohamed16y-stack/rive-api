@@ -12795,7 +12795,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Returns Neon PostgreSQL backup status or manual verification instructions."
+            "description": "Returns database backup status or manual verification instructions."
           },
           "401": {
             "description": "Unauthorized"

@@ -35,6 +35,28 @@ export interface IntegrationHealth {
   lastCheckedAt: string;
 }
 
+const NEON_MANUAL_VERIFICATION = {
+  dashboardUrl: "https://console.neon.tech",
+  steps: [
+    "1. Log in to the Neon Management Console (https://console.neon.tech).",
+    "2. Select your project and navigate to the 'Branches' or 'Restore' tab.",
+    "3. Review continuous Point-in-Time Recovery (PITR) points or create a restore branch.",
+    "4. For long-term offsite backups, execute './scripts/backup-db.sh' on the server.",
+  ],
+};
+
+const SERVER_MANUAL_VERIFICATION = {
+  dashboardUrl: "",
+  steps: [
+    "1. On the server, confirm the scheduled backup ran and its latest file exists (see docs/BACKUP.md).",
+    "2. Run './scripts/backup-verify.sh' to check that the newest backup can be read.",
+    "3. Run './scripts/restore-drill.sh' to restore it into a scratch database and compare the data.",
+    "4. Confirm an offsite copy exists with './scripts/check-offsite-backup.sh'.",
+  ],
+};
+
+const usesNeon = (): boolean => Boolean(process.env.NEON_API_KEY && process.env.NEON_PROJECT_ID);
+
 export interface BackupHealthInfo {
   /**
    * "verified" ONLY when the Neon API itself confirmed a non-zero point-in-time-recovery history
@@ -164,7 +186,7 @@ export class HealthController {
   })
   @ApiResponse({
     status: 200,
-    description: "Returns Neon PostgreSQL backup status or manual verification instructions.",
+    description: "Returns database backup status or manual verification instructions.",
   })
   @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 403, description: "Forbidden - Requires full_admin role" })
@@ -313,23 +335,13 @@ export class HealthController {
     const neonApiKey = process.env.NEON_API_KEY;
     const neonProjectId = process.env.NEON_PROJECT_ID;
 
-    const manualSteps = {
-      dashboardUrl: "https://console.neon.tech",
-      steps: [
-        "1. Log in to the Neon Management Console (https://console.neon.tech).",
-        "2. Select your project and navigate to the 'Branches' or 'Restore' tab.",
-        "3. Review continuous Point-in-Time Recovery (PITR) points or create a restore branch.",
-        "4. For long-term offsite backups, execute './scripts/backup-db.sh' on the server.",
-      ],
-    };
-
     const unverified = (status: "configured" | "manual_verification_required", message: string): BackupHealthInfo =>
       this.unverifiedBackup(message, status);
 
     if (!neonApiKey || !neonProjectId) {
       return unverified(
         "manual_verification_required",
-        "Backups/PITR could NOT be verified automatically (NEON_API_KEY / NEON_PROJECT_ID not set). Check the Neon Console and run a restore drill; do not assume backups exist.",
+        "Backups/PITR could NOT be verified automatically (no provider API credentials are configured). Check the backup files on the server and run a restore drill; do not assume backups exist.",
       );
     }
 
@@ -363,7 +375,7 @@ export class HealthController {
           verifiedAt: new Date().toISOString(),
           retentionSeconds: retention,
           message: `Neon API reports point-in-time-recovery history retention of ${retention}s. This does not prove a restore works; run a restore drill.`,
-          manualVerification: manualSteps,
+          manualVerification: NEON_MANUAL_VERIFICATION,
         };
       }
       return unverified(
@@ -385,22 +397,14 @@ export class HealthController {
     return {
       status,
       lastBackupAt: null,
-      provider: "Neon PostgreSQL",
+      provider: usesNeon() ? "Neon PostgreSQL" : "PostgreSQL",
       pitrEnabled: null,
       verified: false,
       verificationSource: null,
       verifiedAt: null,
       retentionSeconds: null,
       message,
-      manualVerification: {
-        dashboardUrl: "https://console.neon.tech",
-        steps: [
-          "1. Log in to the Neon Management Console (https://console.neon.tech).",
-          "2. Select your project and navigate to the 'Branches' or 'Restore' tab.",
-          "3. Review continuous Point-in-Time Recovery (PITR) points or create a restore branch.",
-          "4. For long-term offsite backups, execute './scripts/backup-db.sh' on the server.",
-        ],
-      },
+      manualVerification: usesNeon() ? NEON_MANUAL_VERIFICATION : SERVER_MANUAL_VERIFICATION,
     };
   }
 }
