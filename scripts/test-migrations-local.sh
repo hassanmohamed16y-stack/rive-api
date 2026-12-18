@@ -294,6 +294,28 @@ DESC="rollback $GH"; expect_ok psqlc -f "$ROOT/prisma/rollback/$GH.down.sql"
 [[ "$(count "SELECT count(*) FROM \"Order\" WHERE \"guestAccessToken\" IS NOT NULL")" == "0" ]] && ok "rollback holds no token (a hash cannot be reversed)" || bad "rollback invented tokens"
 [[ "$(count "SELECT count(*) FROM \"Order\" WHERE id LIKE 'gh%'")" == "3" ]] && ok "orders survive the rollback" || bad "orders lost in rollback"
 DESC="$GH applies again after its rollback"; expect_ok psqlc -f "$ROOT/prisma/migrations/$GH/migration.sql"
+echo "== L. foreign key indexes: created, safe twice, removed by the rollbacks, created again"
+FA=20261224000000_foreign_key_indexes; FB=20261224000100_order_updated_by_index
+"$PG_BIN/createdb" -h "$SOCK" -U postgres rive_mig_idx
+DBNAME=rive_mig_idx
+for f in "${MIGS[@]}"; do d="$(basename "$(dirname "$f")")"; [[ "$d" == "$FA" ]] && break; psqlc -f "$f" >/dev/null 2>"$TMP/err" || { echo "migration $d failed: $(head -c 300 "$TMP/err")"; exit 1; }; done
+psqlc -c 'CREATE TABLE IF NOT EXISTS "_prisma_migrations" (id text DEFAULT gen_random_uuid()::text, checksum text NOT NULL DEFAULT $$test$$, finished_at timestamptz, migration_name text PRIMARY KEY, logs text, rolled_back_at timestamptz, started_at timestamptz NOT NULL DEFAULT now(), applied_steps_count integer NOT NULL DEFAULT 0);' >/dev/null
+IDX_LIST="GuestSessionEntry_orderId_idx Review_customerId_idx WishlistItem_productId_idx Refund_requestedById_idx PendingApproval_resolvedByUserId_idx Category_createdById_idx Category_updatedById_idx Product_createdById_idx Product_updatedById_idx Order_updatedById_idx"
+idx_count() { count "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND indexname IN ($(printf "'%s'," $IDX_LIST | sed 's/,$//'))"; }
+[[ "$(idx_count)" == "0" ]] && ok "none of the ten indexes exists before the migrations" || bad "an index already exists"
+DESC="migration $FA applies"; expect_ok psqlc -f "$ROOT/prisma/migrations/$FA/migration.sql"
+DESC="migration $FA applies twice (IF NOT EXISTS)"; expect_ok psqlc -f "$ROOT/prisma/migrations/$FA/migration.sql"
+DESC="migration $FB applies (single CONCURRENTLY statement, no transaction)"; expect_ok psqlc -f "$ROOT/prisma/migrations/$FB/migration.sql"
+DESC="migration $FB applies twice"; expect_ok psqlc -f "$ROOT/prisma/migrations/$FB/migration.sql"
+[[ "$(idx_count)" == "10" ]] && ok "all ten indexes exist" || bad "expected 10 indexes, found $(idx_count)"
+[[ "$(count "SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ($(printf "'%s'," $IDX_LIST | sed 's/,$//')) AND NOT i.indisvalid")" == "0" ]] && ok "every index is valid" || bad "an invalid index"
+[[ "$(count "SELECT indexdef FROM pg_indexes WHERE indexname='Review_customerId_idx'")" == *'("customerId")'* ]] && ok "Review index leads with customerId" || bad "Review index definition"
+DESC="rollback $FB"; expect_ok psqlc -f "$ROOT/prisma/rollback/$FB.down.sql"
+DESC="rollback $FA"; expect_ok psqlc -f "$ROOT/prisma/rollback/$FA.down.sql"
+[[ "$(idx_count)" == "0" ]] && ok "the rollbacks removed exactly the ten indexes" || bad "indexes remain after rollback"
+DESC="$FA applies again after its rollback"; expect_ok psqlc -f "$ROOT/prisma/migrations/$FA/migration.sql"
+DESC="$FB applies again after its rollback"; expect_ok psqlc -f "$ROOT/prisma/migrations/$FB/migration.sql"
+[[ "$(idx_count)" == "10" ]] && ok "all ten indexes exist again" || bad "indexes missing after re-apply"
 DBNAME=rive_mig
 
 echo; echo "RESULT: $pass passed, $fail failed"; [[ "$fail" == 0 ]]
