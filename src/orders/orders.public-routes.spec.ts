@@ -1,4 +1,5 @@
 import { OrderStatus, PaymentMethod, PaymentStatus } from "../generated/prisma/client";
+import { hashGuestToken } from "../common/utils/order-ownership";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
 import { toCustomerOrderView } from "./order-customer-view";
@@ -8,6 +9,7 @@ import { toCustomerOrderView } from "./order-customer-view";
  * customer responses). Real OrdersController + OrdersService with a tiny in-memory Prisma fake.
  */
 const RAW_ONLY_KEYS = [
+  "guestAccessTokenHash",
   "updatedById",
   "userId",
   "idempotencyKey",
@@ -31,7 +33,7 @@ function rawOrder(over: Record<string, unknown> = {}) {
     id: "ord_1",
     orderNumber: "RIV-1",
     userId: null as string | null,
-    guestAccessToken: "SECRET_GUEST_TOKEN_VALUE" as string | null,
+    guestAccessTokenHash: hashGuestToken("SECRET_GUEST_TOKEN_VALUE") as string | null,
     guestAccessTokenExpiresAt: new Date("2099-01-01"),
     idempotencyKey: "idem-key",
     status: OrderStatus.PENDING as OrderStatus,
@@ -133,7 +135,7 @@ describe("P2b-S1-001: cancel through the public route", () => {
   const viewOnlyStaff = { userId: "staff-1", role: "ADMIN", roleName: "support", permissions: ["orders.view"] };
 
   it("a staff account with ONLY orders.view cannot cancel and the order is untouched", async () => {
-    const { controller, order, audit, stockIncrements } = build({ userId: "customer-1", guestAccessToken: null });
+    const { controller, order, audit, stockIncrements } = build({ userId: "customer-1", guestAccessTokenHash: null });
     await expect(controller.cancel("RIV-1", req(viewOnlyStaff))).rejects.toThrow();
     expect(order.status).toBe(OrderStatus.PENDING);
     expect(stockIncrements).toHaveLength(0);
@@ -141,7 +143,7 @@ describe("P2b-S1-001: cancel through the public route", () => {
   });
 
   it("staff holding orders.update_status can cancel, and the audit row carries the staff id", async () => {
-    const { controller, audit } = build({ userId: "customer-1", guestAccessToken: null });
+    const { controller, audit } = build({ userId: "customer-1", guestAccessTokenHash: null });
     const staff = { ...viewOnlyStaff, permissions: ["orders.view", "orders.update_status"] };
     await controller.cancel("RIV-1", req(staff));
     expect(audit.recordStrict).toHaveBeenCalledTimes(1);
@@ -154,7 +156,7 @@ describe("P2b-S1-001: cancel through the public route", () => {
   });
 
   it("the owner can cancel and the cancellation is audited as 'owner'", async () => {
-    const { controller, order, audit } = build({ userId: "customer-1", guestAccessToken: null });
+    const { controller, order, audit } = build({ userId: "customer-1", guestAccessTokenHash: null });
     const result = await controller.cancel("RIV-1", req({ userId: "customer-1", role: "CUSTOMER" }));
     expect(order.status).toBe(OrderStatus.CANCELLED);
     expect(result.status).toBe(OrderStatus.CANCELLED);
@@ -198,7 +200,7 @@ describe("P2b-S1-004 / P2b-S1-009: public order responses", () => {
   });
 
   it("P2b-S1-009: findOne and cancel return no internal ids or provider references", async () => {
-    const { controller } = build({ userId: "customer-1", guestAccessToken: null });
+    const { controller } = build({ userId: "customer-1", guestAccessTokenHash: null });
     const asOwner = req({ userId: "customer-1", role: "CUSTOMER" });
     const read = (await controller.findOne("RIV-1", asOwner)) as unknown as Record<string, unknown>;
     for (const key of RAW_ONLY_KEYS) expect(read).not.toHaveProperty(key);
@@ -232,7 +234,7 @@ describe("P2b-S1-004 / P2b-S1-009: public order responses", () => {
   });
 
   it("P2b-S1-009: the creation response still hands the buyer the guest token (once), and nothing internal", async () => {
-    const created = rawOrder();
+    const created = { ...rawOrder(), guestAccessToken: "SECRET_GUEST_TOKEN_VALUE" };
     const service = { create: jest.fn().mockResolvedValue(created) };
     const controller = new OrdersController(service as never);
     const out = (await controller.create({} as never, req(undefined))) as unknown as Record<string, unknown>;
@@ -241,7 +243,7 @@ describe("P2b-S1-004 / P2b-S1-009: public order responses", () => {
   });
 
   it("P2b-S1-009: a logged-in buyer's creation response carries no token", async () => {
-    const service = { create: jest.fn().mockResolvedValue(rawOrder({ userId: "c1", guestAccessToken: null })) };
+    const service = { create: jest.fn().mockResolvedValue(rawOrder({ userId: "c1", guestAccessTokenHash: null })) };
     const controller = new OrdersController(service as never);
     const out = (await controller.create({} as never, req({ userId: "c1" }))) as unknown as Record<string, unknown>;
     expect(out).not.toHaveProperty("guestAccessToken");

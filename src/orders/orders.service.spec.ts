@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { hashGuestToken } from "../common/utils/order-ownership";
 import { CouponType, OrderStatus, PaymentStatus, ProductStatus } from "../generated/prisma/client";
 import { OrdersService } from "./orders.service";
 
@@ -64,7 +65,7 @@ function transactionPrisma(stock = 1, couponInitial?: any, siteSettingsOverride?
     id: "order-1",
     orderNumber: "RIV-1000-ABC",
     userId: null,
-    guestAccessToken: "guest-token",
+    guestAccessTokenHash: hashGuestToken("guest-token"),
     guestAccessTokenExpiresAt: new Date(Date.now() + 86_400_000),
     status: OrderStatus.PENDING,
     reservationExpiresAt: new Date(Date.now() + 60_000),
@@ -769,7 +770,7 @@ describe("OrdersService.findOne ownership enforcement and missing order handling
     const row = {
       ...context.order,
       id: "o9",
-      guestAccessToken: "tok-secret",
+      guestAccessTokenHash: hashGuestToken("tok-secret"),
       guestAccessTokenExpiresAt: new Date(),
       paymentProofUrl: null,
     };

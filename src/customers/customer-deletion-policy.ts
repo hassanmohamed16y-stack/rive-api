@@ -146,7 +146,7 @@ export async function anonymizeCustomer(tx: Tx, userId: string, opts: { clearBlo
       notes: null,
       paymentProofUrl: null,
       paymentProofAt: null,
-      guestAccessToken: null,
+      guestAccessTokenHash: null,
       guestAccessTokenExpiresAt: null,
     },
   });

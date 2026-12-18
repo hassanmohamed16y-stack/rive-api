@@ -113,7 +113,7 @@ Valid order status transitions are strictly enforced by `OrdersService.assertTra
 
 ### C. Order Access Security & Ownership Isolation
 - **Authenticated Orders**: Linked to `userId`. Can only be accessed by the user who created it or users with the `ADMIN` role.
-- **Guest Orders**: Assigned a cryptographically secure 64-character hexadecimal `guestAccessToken`. Access to guest orders requires providing `X-Order-Access-Token` matching `guestAccessToken`.
+- **Guest Orders**: Assigned a cryptographically secure 64-character hexadecimal `guestAccessToken`. Only a SHA-256 hash of it is stored (`guestAccessTokenHash`); the token itself is returned once, when the order is created. Access to guest orders requires providing `X-Order-Access-Token` (its hash is compared with the stored hash, timing-safe) or the `X-Guest-Session` header of a guest browser session that holds the order.
 - **Enumeration Prevention**: Requesting an unowned or non-existent order returns identical `404 Not Found` error messages to prevent order existence enumeration attacks.
 
 ---

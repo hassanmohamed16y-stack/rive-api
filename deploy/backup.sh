@@ -3,7 +3,7 @@
 # Runs inside the "backup" container; files land in deploy/backups on the server.
 #
 # Off-server copy (BACKUP_RCLONE_REMOTE): the dump holds customer data, so it is ENCRYPTED before it leaves the server, with the same
-# AUTHENTICATED format as the GitHub "Backup database" workflow (RIVEBK2 version 2, see backup-crypto.sh; passphrase BACKUP_PASSPHRASE,
+# AUTHENTICATED format (RIVEBK2 version 2, see backup-crypto.sh; passphrase BACKUP_PASSPHRASE,
 # 16+ characters). To open a copy:   . ./backup-crypto.sh && rive_decrypt_backup rive-DATE.dump.enc rive.dump
 # (files made before RIV-REV-019 are plain "openssl enc -d -aes-256-cbc -pbkdf2"; rive_decrypt_backup still opens them, with a warning).
 # Without a passphrase nothing is uploaded (never a plain dump). Keep BACKUP_PASSPHRASE somewhere that is NOT this server and NOT GitHub

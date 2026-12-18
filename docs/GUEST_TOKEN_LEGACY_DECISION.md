@@ -13,4 +13,4 @@ The earlier options (leave as is / backfill with a floor / two-step / re-issue) 
 
 ## What the code guarantees
 * An expired or undated token is refused everywhere with the same answer as a wrong token.
-* `guestAccessToken` is never returned in admin responses (RIV-REV-075) and never logged (RIV-REV-063).
+* The token is stored only as a SHA-256 hash (`guestAccessTokenHash`, migration `20261223000000_guest_token_hash`); the plain value is returned once at creation. The hash is never returned in admin responses (RIV-REV-075) and never logged (RIV-REV-063).

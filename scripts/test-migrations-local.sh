@@ -251,6 +251,49 @@ psqlc -c "INSERT INTO \"MetaMessage\"(id,\"conversationId\",sender,text,\"extern
 if psqlc -c "INSERT INTO \"MetaMessage\"(id,\"conversationId\",sender,text,\"externalId\") VALUES ('mm4','mc1','CUSTOMER','dup','m_1')" >/dev/null 2>&1; then bad "a duplicate message id was accepted"; else ok "a duplicate message id is refused by the unique index"; fi
 DESC="rollback $M1"; expect_ok psqlc -f "$ROOT/prisma/rollback/$M1.down.sql"
 [[ "$(count "SELECT count(*) FROM information_schema.columns WHERE table_name='MetaMessage' AND column_name='externalId'")" == "0" ]] && ok "rollback removed the column" || bad "column remains"
+echo "== L. guest token hash: backfill from the plain value, plain column removed, rollback, forward again"
+GH=20261223000000_guest_token_hash
+"$PG_BIN/createdb" -h "$SOCK" -U postgres rive_mig_hash
+DBNAME=rive_mig_hash
+for f in "${MIGS[@]}"; do d="$(basename "$(dirname "$f")")"; [[ "$d" == "$GH" ]] && break; psqlc -f "$f" >/dev/null 2>"$TMP/err" || { echo "migration $d failed: $(head -c 300 "$TMP/err")"; exit 1; }; done
+psqlc -c 'CREATE TABLE IF NOT EXISTS "_prisma_migrations" (id text DEFAULT gen_random_uuid()::text, checksum text NOT NULL DEFAULT $$test$$, finished_at timestamptz, migration_name text PRIMARY KEY, logs text, rolled_back_at timestamptz, started_at timestamptz NOT NULL DEFAULT now(), applied_steps_count integer NOT NULL DEFAULT 0);' >/dev/null
+psqlc <<'SQL' >/dev/null
+DO $$
+DECLARE c record; cols text; vals text; i int; tok text[] := ARRAY['plain-token-one', NULL, 'token with ünïcode ✓'];
+BEGIN
+  FOR i IN 1..3 LOOP
+    cols := '"id","guestAccessToken"'; vals := quote_literal('gh'||i) || ',' || coalesce(quote_literal(tok[i]), 'NULL');
+    FOR c IN SELECT column_name, data_type, udt_name FROM information_schema.columns
+             WHERE table_name='Order' AND is_nullable='NO' AND column_default IS NULL AND column_name NOT IN ('id','guestAccessToken') LOOP
+      cols := cols || ',' || quote_ident(c.column_name);
+      vals := vals || ',' || CASE
+        WHEN c.data_type IN ('integer','numeric','double precision','bigint') THEN '1'
+        WHEN c.data_type LIKE 'timestamp%' THEN 'now()'
+        WHEN c.data_type = 'boolean' THEN 'false'
+        WHEN c.data_type = 'USER-DEFINED' THEN quote_literal((SELECT enumlabel FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid WHERE t.typname=c.udt_name ORDER BY enumsortorder LIMIT 1))
+        ELSE quote_literal(c.column_name||'gh'||i) END;
+    END LOOP;
+    EXECUTE format('INSERT INTO "Order"(%s) VALUES (%s)', cols, vals);
+  END LOOP;
+END $$;
+SQL
+DESC="migration $GH applies over orders that hold plain tokens"; expect_ok psqlc -f "$ROOT/prisma/migrations/$GH/migration.sql"
+H1="$(printf '%s' 'plain-token-one' | sha256sum | cut -d' ' -f1)"; H3="$(printf '%s' 'token with ünïcode ✓' | sha256sum | cut -d' ' -f1)"
+[[ "$(count "SELECT \"guestAccessTokenHash\" FROM \"Order\" WHERE id='gh1'")" == "$H1" ]] && ok "backfilled hash equals SHA-256 (hex) of the plain token" || bad "hash of gh1 differs"
+[[ "$(count "SELECT \"guestAccessTokenHash\" FROM \"Order\" WHERE id='gh3'")" == "$H3" ]] && ok "backfill hashes the UTF-8 bytes of a non-ASCII token" || bad "hash of gh3 differs"
+[[ "$(count "SELECT count(*) FROM \"Order\" WHERE id='gh2' AND \"guestAccessTokenHash\" IS NULL")" == "1" ]] && ok "an order without a token keeps a NULL hash" || bad "NULL token got a hash"
+[[ "$(count "SELECT count(*) FROM information_schema.columns WHERE table_name='Order' AND column_name='guestAccessToken'")" == "0" ]] && ok "the plain column is gone" || bad "plain column remains"
+[[ "$(count "SELECT count(*) FROM \"Order\" WHERE id LIKE 'gh%'")" == "3" ]] && ok "no order lost" || bad "orders lost"
+[[ "$(count "SELECT count(*) FROM pg_indexes WHERE tablename='Order' AND indexname='Order_guestAccessTokenHash_key'")" == "1" ]] && ok "unique index on the hash exists" || bad "hash index missing"
+if psqlc -c "UPDATE \"Order\" SET \"guestAccessTokenHash\"='$H1' WHERE id='gh3'" >/dev/null 2>&1; then bad "a duplicate hash was accepted"; else ok "a duplicate hash is refused"; fi
+DESC="migration $GH applies twice"; expect_ok psqlc -f "$ROOT/prisma/migrations/$GH/migration.sql"
+[[ "$(count "SELECT \"guestAccessTokenHash\" FROM \"Order\" WHERE id='gh1'")" == "$H1" ]] && ok "second run leaves the hash unchanged" || bad "second run changed the hash"
+DESC="rollback $GH"; expect_ok psqlc -f "$ROOT/prisma/rollback/$GH.down.sql"
+[[ "$(count "SELECT count(*) FROM information_schema.columns WHERE table_name='Order' AND column_name='guestAccessTokenHash'")" == "0" ]] && ok "rollback removed the hash column" || bad "hash column remains"
+[[ "$(count "SELECT count(*) FROM information_schema.columns WHERE table_name='Order' AND column_name='guestAccessToken'")" == "1" ]] && ok "rollback restored the (empty) plain column" || bad "plain column not restored"
+[[ "$(count "SELECT count(*) FROM \"Order\" WHERE \"guestAccessToken\" IS NOT NULL")" == "0" ]] && ok "rollback holds no token (a hash cannot be reversed)" || bad "rollback invented tokens"
+[[ "$(count "SELECT count(*) FROM \"Order\" WHERE id LIKE 'gh%'")" == "3" ]] && ok "orders survive the rollback" || bad "orders lost in rollback"
+DESC="$GH applies again after its rollback"; expect_ok psqlc -f "$ROOT/prisma/migrations/$GH/migration.sql"
 echo "== L. foreign key indexes: created, safe twice, removed by the rollbacks, created again"
 FA=20261224000000_foreign_key_indexes; FB=20261224000100_order_updated_by_index
 "$PG_BIN/createdb" -h "$SOCK" -U postgres rive_mig_idx

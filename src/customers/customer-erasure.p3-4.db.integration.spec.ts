@@ -156,7 +156,7 @@ describeWithDatabase("customer erasure leaves no personal data behind (real Post
     });
     // The same person as a guest (same verified account e-mail), finished: must be erased too.
     const g = await prisma.order.create({
-      data: { orderNumber: `${tag}-g`, status: "DELIVERED", guestAccessToken: `gt-${tag}`, ...pii() },
+      data: { orderNumber: `${tag}-g`, status: "DELIVERED", guestAccessTokenHash: `gt-${tag}`, ...pii() },
     });
     guestOrderId = g.id;
     created.orderIds.push(guestOrderId);
@@ -217,7 +217,7 @@ describeWithDatabase("customer erasure leaves no personal data behind (real Post
         notes: null,
         paymentProofUrl: null,
         paymentProofAt: null,
-        guestAccessToken: null,
+        guestAccessTokenHash: null,
       });
       expect(Number(o.totalAmount)).toBe(10);
       expect(o.customerEmail).not.toContain(tag);

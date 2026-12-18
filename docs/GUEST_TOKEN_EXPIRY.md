@@ -10,11 +10,11 @@ Give old tokens a date so they too expire, without cutting anyone off suddenly: 
 
 ```sql
 -- review first (read only)
-SELECT count(*) FROM "Order" WHERE "userId" IS NULL AND "guestAccessToken" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL;
+SELECT count(*) FROM "Order" WHERE "userId" IS NULL AND "guestAccessTokenHash" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL;
 -- the change (run in one transaction, after a backup)
 UPDATE "Order"
    SET "guestAccessTokenExpiresAt" = GREATEST("createdAt" + interval '90 days', now() + interval '30 days')
- WHERE "userId" IS NULL AND "guestAccessToken" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL;
+ WHERE "userId" IS NULL AND "guestAccessTokenHash" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL;
 ```
 
 ## Storefront

@@ -22,11 +22,7 @@ describe("P2b-S3-003: dumps and backups are never committed", () => {
 });
 
 describe("P2b-S3-004: production-database workflows", () => {
-  const files = [
-    ".github/workflows/migrate-production.yml",
-    ".github/workflows/setup-new-database.yml",
-    ".github/workflows/add-governorates.yml",
-  ];
+  const files = [".github/workflows/add-governorates.yml"];
   it.each(files)("%s uses a protected environment, step-level secrets, and no install scripts", (f) => {
     const text = read(f);
     expect(text).toMatch(/^\s{4}environment:\s*production\s*$/m);
@@ -44,7 +40,7 @@ describe("P2-G-004: scheduled workflows never fail silently every day", () => {
   it("telegram-daily-report has no schedule (the VPS cron container sends it; Caddy blocks /internal from GitHub)", () => {
     expect(read(".github/workflows/telegram-daily-report.yml")).not.toMatch(/^\s*schedule:/m);
   });
-  it.each([".github/workflows/backup-database.yml", ".github/workflows/restore-drill.yml"])(
+  it.each([".github/workflows/restore-drill.yml"])(
     "%s skips with a visible warning on schedule when its target is not configured",
     (f) => {
       const text = read(f);
