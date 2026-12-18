@@ -21,18 +21,15 @@ describe("P2b-S3-003: dumps and backups are never committed", () => {
   });
 });
 
-describe("P2b-S3-004: production-database workflows", () => {
-  const files = [".github/workflows/add-governorates.yml"];
-  it.each(files)("%s uses a protected environment, step-level secrets, and no install scripts", (f) => {
-    const text = read(f);
-    expect(text).toMatch(/^\s{4}environment:\s*production\s*$/m);
-    expect(text).toMatch(/npm ci --ignore-scripts/);
-    expect(text).not.toMatch(/run:\s*npm ci\s*$/m);
-    // No secret at JOB level: the only `env:` block at 4-space indent may not hold a secret.
-    const jobEnv = text.match(/^ {4}env:\n((?: {6}.*\n)+)/m);
-    expect(jobEnv?.[1] ?? "").not.toMatch(/secrets\./);
-    // The step that uses the database URL is the one that declares it.
-    expect(text).toMatch(/env:\n\s+DATABASE_URL: \$\{\{ secrets\.PRODUCTION_DATABASE_URL \}\}/);
+describe("P2b-S3-004: no workflow holds a production database URL", () => {
+  const workflows = readdirSync(join(root, ".github/workflows")).map((f) => `.github/workflows/${f}`);
+  it.each(workflows)("%s", (f) => {
+    expect(read(f)).not.toMatch(/PRODUCTION_DATABASE_URL/);
+  });
+  it("the retired workflows are gone", () => {
+    for (const f of ["restore-drill.yml", "add-governorates.yml"]) {
+      expect(existsSync(join(root, ".github/workflows", f))).toBe(false);
+    }
   });
 });
 
@@ -40,14 +37,6 @@ describe("P2-G-004: scheduled workflows never fail silently every day", () => {
   it("telegram-daily-report has no schedule (the VPS cron container sends it; Caddy blocks /internal from GitHub)", () => {
     expect(read(".github/workflows/telegram-daily-report.yml")).not.toMatch(/^\s*schedule:/m);
   });
-  it.each([".github/workflows/restore-drill.yml"])(
-    "%s skips with a visible warning on schedule when its target is not configured",
-    (f) => {
-      const text = read(f);
-      expect(text).toContain("::warning::");
-      expect(text).toMatch(/skip=true/);
-    },
-  );
 });
 
 describe("P2-G-002 + P2b-S3-006: one Postgres major (16) everywhere", () => {
