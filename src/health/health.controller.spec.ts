@@ -170,7 +170,9 @@ describe("HealthController", () => {
     expect(res.verified).toBe(false);
     expect(res.pitrEnabled).toBeNull();
     expect(res.message).not.toMatch(/verified via/i);
-    expect(res.manualVerification.dashboardUrl).toBe("https://console.neon.tech");
+    expect(res.provider).toBe("PostgreSQL");
+    expect(res.manualVerification.dashboardUrl).toBe("");
+    expect(res.manualVerification.steps.join(" ")).toContain("restore-drill.sh");
   });
 
   it.each([
