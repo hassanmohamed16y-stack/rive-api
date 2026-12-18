@@ -20,7 +20,7 @@ Settings paths are as GitHub names them today; if a name moved, search the setti
 ## 3. Actions
 - **Settings > Actions > General > Workflow permissions**: "Read repository contents and packages permissions". The workflows also say `permissions: contents: read` themselves; a job that needs more asks for it by name.
 - **Allow actions**: limit to GitHub-authored actions (every current workflow uses only `actions/*`).
-- Production secrets (`PRODUCTION_DATABASE_URL`, `BACKUP_PASSPHRASE`, `INTERNAL_CRON_SECRET`) belong in a GitHub **Environment** called `production` with "Required reviewers" set to you, so a workflow cannot read them without your click. Move the secrets used by `migrate-production`, `wipe-database`, `setup-new-database` and `backup-database` there, and add `environment: production` to those jobs.
+- Production secrets (`PRODUCTION_DATABASE_URL`, `BACKUP_PASSPHRASE`, `INTERNAL_CRON_SECRET`) belong in a GitHub **Environment** called `production` with "Required reviewers" set to you, so a workflow cannot read them without your click. Move the secrets used by `wipe-database` and `add-governorates` there, and keep `environment: production` on those jobs.
 - **Pin actions by commit SHA.** Today they use tags (`actions/checkout@v4`), which can be moved. For each one:
   `gh api repos/actions/checkout/git/ref/tags/v4 --jq .object.sha` (follow it if it is a tag object), then write `uses: actions/checkout@<sha> # v4`.
   Dependabot's `github-actions` ecosystem then proposes SHA bumps. The review environment could not read other repositories, so this was not done in code.

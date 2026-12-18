@@ -19,7 +19,7 @@ reply and the owner is warned.
    - `TELEGRAM_BOT_TOKEN` = token from @BotFather
    - `TELEGRAM_OWNER_CHAT_ID` = owner's numeric chat id
 2. Redeploy.
-3. Run the **migrate-production** workflow once (adds the `TelegramDelivery` table).
+3. Deploy the new version (`deploy/update.sh`); pending migrations are applied when the API container starts (adds the `TelegramDelivery` table).
 
 The 5-minute `expire-reservations` workflow also calls `/api/v1/internal/agent-events/dispatch`, which retries any
 missed messages and points the bot's webhook at this backend (`/api/v1/telegram/webhook`, secret-token verified).

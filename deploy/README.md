@@ -104,7 +104,7 @@ curl -fsSL https://raw.githubusercontent.com/hassanmohamed16y-stack/rive-api/mai
 كل الملفات (compose للـ VPS والـ lite والـ root، الـ CI، النسخ الاحتياطي والاستعادة، `wipe`/`live-check`/`move-database`) على **Postgres 16** (P2-G-002). مجلد بيانات أنشأه Postgres 17 أو 18 **لا يشتغل** تحت 16: على سيرفر قديم قبل أول `update.sh` خُد نسخة بـ`backup.sh` ثم أعد بناء الحجم واستعد النسخة، أو أبقِ الصورة القديمة مؤقتًا. التركيبات الجديدة لا تتأثر.
 
 ## بيئة `production` على GitHub
-workflows الإنتاج (`migrate-production`, `setup-new-database`, `add-governorates`) تعمل داخل Environment اسمه `production`. أنشئه من Settings → Environments → New environment، وفعّل **Required reviewers** (أنت)، وضع `PRODUCTION_DATABASE_URL` وغيرها كـ Environment secrets بدل Repository secrets. بدون reviewers تعمل لكن بلا موافقة يدوية.
+workflow الإنتاج (`add-governorates`) يعمل داخل Environment اسمه `production`. أنشئه من Settings → Environments → New environment، وفعّل **Required reviewers** (أنت)، وضع `PRODUCTION_DATABASE_URL` كـ Environment secret بدل Repository secret. بدون reviewers يعمل لكن بلا موافقة يدوية.
 
 ## n8n: قاعدة بيانات محدودة، واجهة مقفولة، توكن مقيّد
 - **دور قاعدة بيانات خاص:** n8n يتصل بدور `n8n` (ليس superuser ولا يملك قاعدة المتجر). السيرفر الجديد يأخذه من `setup.sh`؛ **السيرفر القديم:** ضع `N8N_DB_PASSWORD=<كلمة سر>` في `deploy/.env` ثم `bash deploy/n8n-db-role.sh` (آمن للتكرار)، و`update.sh` يعيد تشغيله تلقائيًا.
