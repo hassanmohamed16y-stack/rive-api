@@ -584,6 +584,14 @@
       "example": "true"
     },
     {
+      "name": "CSP_NONCE",
+      "scope": "deploy",
+      "kind": "deploy",
+      "secret": false,
+      "purpose": "Build argument for the store image (script policy). Empty (default) = unchanged. report = a nonce-based policy is sent as Report-Only next to the current one; true = the nonce-based policy is enforced. Both non-empty values render every store page per request. Read at build time: change it, then rebuild the store image. Rollback: empty it and rebuild.",
+      "example": ""
+    },
+    {
       "name": "NODE_ENV",
       "scope": "backend",
       "kind": "optional",
