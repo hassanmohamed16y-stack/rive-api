@@ -7,7 +7,7 @@
 | | القيمة | من أين |
 |---|---|---|
 | RPO (أقصى بيانات قد تضيع) | حتى 24 ساعة من النسخ الاحتياطية الليلية؛ ودقائق إن كان الحادث داخل نافذة Neon PITR (24 ساعة في الخطة المجانية، حتى 30 يومًا في المدفوعة) | `deploy/backup.sh` (03:30 على السيرفر)، `docs/BACKUP.md` |
-| RTO (زمن العودة) | **لم يُقَس.** الهدف المقترح: أقل من ساعتين. يُقاس بتمرين الاستعادة في القسم 6 ويُسجَّل هنا | `restore-drill.yml` (أسبوعيًا) يثبت أن النسخة تُفتح، لا الزمن |
+| RTO (زمن العودة) | **لم يُقَس.** الهدف المقترح: أقل من ساعتين. يُقاس بتمرين الاستعادة في القسم 6 ويُسجَّل هنا | `deploy/restore-drill.sh` (أسبوعيًا على السيرفر) يثبت أن النسخة تُفتح، لا الزمن |
 
 ## 1. فحص الصحة (قبل وبعد أي نشر)
 ```
@@ -49,15 +49,15 @@ docker compose -f docker-compose.lite.yml logs --tail=100 backend | grep -i "err
 | `INTERNAL_CRON_SECRET` | `.env` (الباك والـ cron) + أسرار GitHub | غيّره في المكانين وإلا فشلت المهام المجدولة (ستنبّهك `CRON FAILED`) |
 | `TELEGRAM_BOT_TOKEN` | `.env` | أنشئ توكنًا جديدًا من BotFather (الأمر `/revoke`)؛ الباك يعيد تسجيل الـ webhook عند الإقلاع |
 | Meta (`META_APP_SECRET`، رمز التحقق، توكن الواتساب) | `.env` + لوحة Meta | غيّر في Meta أولًا |
-| `DATABASE_URL` (كلمة سر Neon/Postgres) | `.env` + سر GitHub `PRODUCTION_DATABASE_URL` | Neon: Roles > Reset password ثم حدّث المكانين |
+| `DATABASE_URL` (كلمة سر Postgres) | `deploy/.env` على السيرفر | غيّر كلمة السر في قاعدة البيانات ثم حدّث `deploy/.env` وأعد التشغيل |
 | `CLOUDINARY_API_SECRET`، `EMAIL_PROVIDER_API_KEY` | `.env` | غيّر من لوحة المزوّد |
 | `BACKUP_PASSPHRASE` | سر GitHub + `.env` + **مدير كلمات السر** | النسخ القديمة تحتاج القديمة: احتفظ بالاثنتين حتى تنتهي مدة الاحتفاظ (14 يومًا) |
 | `TWO_FACTOR_ENCRYPTION_KEY` | `.env` | **لا تغيّره** دون إعادة تشفير أسرار 2FA (وإلا فقد كل المديرين 2FA): اسأل مطوّرًا |
 | `STORE_REVALIDATE_SECRET` / `REVALIDATE_SECRET` | `.env` الباك والمتجر | يجب أن يتطابقا |
 
 ## 6. استعادة قاعدة البيانات
-**تمرين (أسبوعيًا يفعله `restore-drill.yml`، وبيدك مرة قبل الإطلاق وتسجّل الزمن):**
-1. افتح أحدث نسخة (من GitHub artifact أو من التخزين الخارجي). 2. `BACKUP_PASSPHRASE=... sh deploy/check-offsite-backup.sh rive-DATE.dump.enc` يثبت أنها تُفتح وبها جداول وكم عمرها (= RPO الحالي).
+**تمرين (أسبوعيًا يفعله `deploy/restore-drill.sh` على السيرفر، وبيدك مرة قبل الإطلاق وتسجّل الزمن):**
+1. افتح أحدث نسخة (من مجلد `backups/` أو من التخزين الخارجي). 2. `BACKUP_PASSPHRASE=... sh deploy/check-offsite-backup.sh rive-DATE.dump.enc` يثبت أنها تُفتح وبها جداول وكم عمرها (= RPO الحالي).
 
 **RIV-REV-045 — فشل النسخة الخارجية ليس نجاحاً:** `deploy/backup.sh` يحتفظ دائماً بالنسخة المحلية، لكنه ينتهي بالكود **3** (degraded) إذا فشل أو تخطّى الرفع الخارجي (rclone فشل، أو BACKUP_PASSPHRASE ناقص). يكتب الملف `backups/backup-status` (بدون أسرار): `last_local_ok`، `last_offsite_ok` (آخر نجاح خارجي، يُحفظ حتى لو فشلت الجولات التالية)، `result` = ok / local-only / offsite-skipped / offsite-failed. راقب عمر `last_offsite_ok`؛ إن كان أقدم من 36 ساعة فالنسخة الخارجية متوقفة. (التحقق على السيرفر الحقيقي يبقى خطوة خارجية للمالك.)
 

@@ -32,4 +32,4 @@
 
 ## ملحق (الدفعة 3.5 — P2-G-001): بيئة `production`
 - اسم الـ job المطلوب ما زال **`test`** (ملف `.github/workflows/test.yml`) — تم التحقق.
-- سير العمل `add-governorates` يستخدم `environment: production`. على الخطة المجانية لا تعمل «Required reviewers» للريبو الخاص، فالموافقة اليدوية على الترحيل تحتاج **GitHub Pro أيضًا**؛ أنشئ البيئة `production` (Settings ← Environments) وضع فيها `DATABASE_URL` كـ environment secret وفعّل Required reviewers بعد الترقية.
+- لا يوجد أي سير عمل يحمل رابط قاعدة الإنتاج؛ بيانات الاتصال تبقى في `deploy/.env` على السيرفر. إن أضفت لاحقًا سير عمل يستخدم أسرارًا حساسة فاستعمل بيئة `production` مع Required reviewers (تحتاج GitHub Pro للريبو الخاص).

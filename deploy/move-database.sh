@@ -133,4 +133,4 @@ else
   echo "  cp $BACKUP .env && $C up -d backend cron"
 fi
 echo "Old settings saved in: $(pwd)/$BACKUP"
-echo "Last step: update the GitHub secret PRODUCTION_DATABASE_URL with the NEW direct link."
+echo "Last step: put the NEW direct link in deploy/.env on the server and restart the stack."
