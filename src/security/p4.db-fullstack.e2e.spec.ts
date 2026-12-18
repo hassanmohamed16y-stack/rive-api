@@ -719,7 +719,7 @@ describeWithDatabase("P4 full-stack scenarios (real app, real PostgreSQL)", () =
           },
         });
       const own = await mk({ userId: customer.id });
-      const guest = await mk({ userId: null, guestAccessToken: `g-${tag}-${Math.random().toString(36).slice(2)}` });
+      const guest = await mk({ userId: null, guestAccessTokenHash: `g-${tag}-${Math.random().toString(36).slice(2)}` });
       const pending = await mk({
         userId: customer.id,
         status: OrderStatus.PENDING,

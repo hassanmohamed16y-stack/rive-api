@@ -26,6 +26,7 @@ import { netRevenue } from "../common/utils/revenue-query";
 import { stripGuestCredentials } from "../common/utils/strip-guest-credentials";
 import {
   guestTokenExpiryFrom,
+  hashGuestToken,
   isOrderOwnedByActor,
   mayAccessAnyOrder,
   type OrderActor,
@@ -311,11 +312,12 @@ export class OrdersService implements OnModuleInit {
    * alone would hand out someone else's order (with its guest access token), or silently return an
    * old order for a changed basket. Any difference is the same 409; it never says which part differed.
    */
-  private replayIdempotentOrder<
+  private async replayIdempotentOrder<
     T extends {
+      id: string;
       userId: string | null;
       shippingPhone: string | null;
-      guestAccessToken: string | null;
+      guestAccessTokenHash: string | null;
     } & StoredOrderForIdempotency,
   >(existing: T, userId: string | undefined, phone: string | null, dto: CreateOrderDto) {
     const sameBuyer = (existing.userId ?? null) === (userId ?? null);
@@ -326,7 +328,13 @@ export class OrdersService implements OnModuleInit {
         code: IDEMPOTENCY_KEY_CONFLICT,
       });
     }
-    return { ...existing, guestAccessToken: existing.guestAccessToken || undefined };
+    if (existing.userId !== null || !existing.guestAccessTokenHash) return { ...existing, guestAccessToken: undefined };
+    // Only a hash of the guest token is stored, so the original token cannot be handed out again. A replay (for example after a lost
+    // response) therefore gets a fresh token, returned once, and the stored hash is replaced; the expiry date is unchanged.
+    const guestAccessToken = this.generateGuestAccessToken();
+    const guestAccessTokenHash = hashGuestToken(guestAccessToken);
+    await this.prisma.order.update({ where: { id: existing.id }, data: { guestAccessTokenHash } });
+    return { ...existing, guestAccessTokenHash, guestAccessToken };
   }
 
   private cardPaymentUnavailable() {
@@ -646,7 +654,7 @@ export class OrdersService implements OnModuleInit {
             orderNumber: this.generateOrderNumber(),
             idempotencyKey: dto.idempotencyKey || null,
             userId,
-            guestAccessToken,
+            guestAccessTokenHash: guestAccessToken ? hashGuestToken(guestAccessToken) : undefined,
             guestAccessTokenExpiresAt,
             status: OrderStatus.PENDING,
             paymentStatus: PaymentStatus.PENDING,
@@ -716,7 +724,8 @@ export class OrdersService implements OnModuleInit {
 
     return {
       ...order,
-      guestAccessToken: order.guestAccessToken || guestAccessToken,
+      // The plain token exists only here (a new order) or in a replay result; it is never read back from the database.
+      guestAccessToken: (order as { guestAccessToken?: string }).guestAccessToken ?? guestAccessToken,
     };
   }
 
@@ -1866,10 +1875,27 @@ export class OrdersService implements OnModuleInit {
       throw new NotFoundException(`Order ${orderNumber} was not found`);
     }
 
-    if (!mayAccessAnyOrder(actor, staffPermission) && !isOrderOwnedByActor(order, actor)) {
+    if (
+      !mayAccessAnyOrder(actor, staffPermission) &&
+      !isOrderOwnedByActor(order, await this.withGuestSessionGrant(actor, order.id))
+    ) {
       throw new NotFoundException(`Order ${orderNumber} was not found`);
     }
 
     return order;
+  }
+
+  /**
+   * A guest browser session (X-Guest-Session, sent by the storefront's own server) may open the orders it holds without presenting
+   * their tokens: only a hash of each token is stored, so the token cannot be handed back. Returns the actor with that one order
+   * added, or the actor unchanged when there is no session or no live entry for this order.
+   */
+  async withGuestSessionGrant(actor: OrderActor | undefined, orderId: string, now: Date = new Date()) {
+    if (!actor?.guestSessionHash) return actor;
+    const entry = await this.prisma.guestSessionEntry.findFirst({
+      where: { sessionHash: actor.guestSessionHash, orderId, expiresAt: { gt: now } },
+      select: { id: true },
+    });
+    return entry ? { ...actor, guestSessionOrderIds: new Set([orderId]) } : actor;
   }
 }

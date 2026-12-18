@@ -2,6 +2,7 @@
 import { UnauthorizedException, BadRequestException } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import { GuestSessionsService, MAX_GUEST_SESSION_ENTRIES, hashSessionId } from "./guest-sessions.service";
+import { hashGuestToken } from "../common/utils/order-ownership";
 import { createPrismaClient } from "../prisma/client-factory";
 
 const describeWithDatabase =
@@ -19,20 +20,22 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
     return s;
   };
   let seq = 0;
-  const mkOrder = (over: Record<string, unknown> = {}) => {
+  const mkOrder = async (over: Record<string, unknown> = {}) => {
     const n = `${tag}-${++seq}`;
-    return prisma.order.create({
+    const token = `tok-${n}-${"x".repeat(12)}`;
+    const order = await prisma.order.create({
       data: {
         orderNumber: n,
         customerName: "c",
         shippingAddress: "a",
         subtotal: 1,
         totalAmount: 1,
-        guestAccessToken: `tok-${n}-${"x".repeat(12)}`,
+        guestAccessTokenHash: hashGuestToken(token),
         guestAccessTokenExpiresAt: new Date(Date.now() + 90 * 86_400_000),
         ...over,
       },
     });
+    return { ...order, token };
   };
   beforeAll(() => prisma.$connect());
   afterAll(async () => {
@@ -45,10 +48,7 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
     for (let i = 0; i < 15; i++) {
       const s = newSession();
       const [a, b] = await Promise.all([mkOrder(), mkOrder()]);
-      await Promise.all([
-        service.append(s, a.orderNumber, a.guestAccessToken!),
-        service.append(s, b.orderNumber, b.guestAccessToken!),
-      ]);
+      await Promise.all([service.append(s, a.orderNumber, a.token), service.append(s, b.orderNumber, b.token)]);
       const got = (await service.list(s)).map((e) => e.orderNumber).sort();
       expect(got).toEqual([a.orderNumber, b.orderNumber].sort());
     }
@@ -57,7 +57,7 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
   it("many parallel appends: nothing lost up to the bound, never more than the bound", async () => {
     const s = newSession();
     const orders = await Promise.all(Array.from({ length: MAX_GUEST_SESSION_ENTRIES + 4 }, () => mkOrder()));
-    await Promise.all(orders.map((o) => service.append(s, o.orderNumber, o.guestAccessToken!)));
+    await Promise.all(orders.map((o) => service.append(s, o.orderNumber, o.token)));
     const list = await service.list(s);
     expect(list).toHaveLength(MAX_GUEST_SESSION_ENTRIES);
     expect(await prisma.guestSessionEntry.count({ where: { sessionHash: hashSessionId(s) } })).toBe(
@@ -66,7 +66,7 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
     // every surviving entry is one of the orders, and carries that order's own id/token
     for (const e of list) {
       const o = orders.find((x) => x.orderNumber === e.orderNumber)!;
-      expect(e).toEqual({ orderNumber: o.orderNumber, orderId: o.id, token: o.guestAccessToken });
+      expect(e).toEqual({ orderNumber: o.orderNumber, orderId: o.id });
     }
   });
 
@@ -76,7 +76,7 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
     for (let i = 0; i < MAX_GUEST_SESSION_ENTRIES + 2; i++) {
       const o = await mkOrder();
       orders.push(o);
-      await service.append(s, o.orderNumber, o.guestAccessToken!, new Date(Date.now() + i * 1000));
+      await service.append(s, o.orderNumber, o.token, new Date(Date.now() + i * 1000));
     }
     const names = (await service.list(s, new Date(Date.now() + 60_000))).map((e) => e.orderNumber);
     expect(names).toEqual(
@@ -90,10 +90,7 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
   it("re-appending the same order refreshes it (no duplicate row)", async () => {
     const s = newSession();
     const o = await mkOrder();
-    await Promise.all([
-      service.append(s, o.orderNumber, o.guestAccessToken!),
-      service.append(s, o.orderNumber, o.guestAccessToken!),
-    ]);
+    await Promise.all([service.append(s, o.orderNumber, o.token), service.append(s, o.orderNumber, o.token)]);
     expect(await service.list(s)).toHaveLength(1);
   });
 
@@ -107,9 +104,7 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
     });
     try {
       const uo = await mkOrder({ userId: user.id });
-      await expect(service.append(s, uo.orderNumber, uo.guestAccessToken!)).rejects.toBeInstanceOf(
-        UnauthorizedException,
-      );
+      await expect(service.append(s, uo.orderNumber, uo.token)).rejects.toBeInstanceOf(UnauthorizedException);
     } finally {
       await prisma.order.deleteMany({ where: { userId: user.id } });
       await prisma.user.delete({ where: { id: user.id } });
@@ -120,15 +115,13 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
   it("an expired order token cannot be added, and expired entries are neither listed nor kept", async () => {
     const s = newSession();
     const expired = await mkOrder({ guestAccessTokenExpiresAt: new Date(Date.now() - 1000) });
-    await expect(service.append(s, expired.orderNumber, expired.guestAccessToken!)).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
+    await expect(service.append(s, expired.orderNumber, expired.token)).rejects.toBeInstanceOf(UnauthorizedException);
     const o = await mkOrder();
-    await service.append(s, o.orderNumber, o.guestAccessToken!);
+    await service.append(s, o.orderNumber, o.token);
     expect(await service.list(s)).toHaveLength(1);
     expect(await service.list(s, new Date(Date.now() + 31 * 86_400_000))).toEqual([]); // past the 30-day session lifetime
     const later = await mkOrder();
-    await service.append(s, later.orderNumber, later.guestAccessToken!, new Date(Date.now() + 31 * 86_400_000));
+    await service.append(s, later.orderNumber, later.token, new Date(Date.now() + 31 * 86_400_000));
     expect(
       await prisma.guestSessionEntry.count({ where: { sessionHash: hashSessionId(s), orderNumber: o.orderNumber } }),
     ).toBe(0); // pruned
@@ -138,11 +131,11 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
     const s1 = newSession();
     const s2 = newSession();
     const [a, b] = await Promise.all([mkOrder(), mkOrder()]);
-    await service.append(s1, a.orderNumber, a.guestAccessToken!);
-    await service.append(s2, b.orderNumber, b.guestAccessToken!);
+    await service.append(s1, a.orderNumber, a.token);
+    await service.append(s2, b.orderNumber, b.token);
     expect((await service.list(s1)).map((e) => e.orderNumber)).toEqual([a.orderNumber]);
     expect((await service.list(s2)).map((e) => e.orderNumber)).toEqual([b.orderNumber]);
-    await service.append(s1, b.orderNumber, b.guestAccessToken!);
+    await service.append(s1, b.orderNumber, b.token);
     expect(await service.clear(s1, a.orderNumber)).toEqual({ cleared: 1, remaining: 1 });
     expect((await service.list(s1)).map((e) => e.orderNumber)).toEqual([b.orderNumber]);
     expect(await service.clear(s1)).toEqual({ cleared: 1, remaining: 0 });
@@ -152,7 +145,7 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
   it("the raw session id is never stored (only its hash); malformed ids are refused", async () => {
     const s = newSession();
     const o = await mkOrder();
-    await service.append(s, o.orderNumber, o.guestAccessToken!);
+    await service.append(s, o.orderNumber, o.token);
     const rows = await prisma.$queryRaw<
       Array<{ sessionHash: string }>
     >`SELECT "sessionHash" FROM "GuestSessionEntry" WHERE "orderNumber" = ${o.orderNumber}`;
@@ -160,27 +153,31 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
     expect(rows[0].sessionHash).not.toContain(s);
     for (const bad of [undefined, "", "short", "a".repeat(200), "has space ".repeat(6)]) {
       await expect(service.list(bad)).rejects.toBeInstanceOf(BadRequestException);
-      await expect(service.append(bad, o.orderNumber, o.guestAccessToken!)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.append(bad, o.orderNumber, o.token)).rejects.toBeInstanceOf(BadRequestException);
     }
   });
 
   // ------------------------------------------------------------- P2-E-001 (batch 3.3)
 
-  it("GS-1 the access token is not copied into the session table; the order's own token is returned from the order", async () => {
+  it("GS-1 no token (plain or copied) is kept in the session table or returned by the list", async () => {
     const s = newSession();
     const o = await mkOrder();
-    await service.append(s, o.orderNumber, o.guestAccessToken!);
+    await service.append(s, o.orderNumber, o.token);
     const row = await prisma.guestSessionEntry.findFirstOrThrow({ where: { sessionHash: hashSessionId(s) } });
     expect(row.token).toBeNull();
-    expect(await service.list(s)).toEqual([{ orderNumber: o.orderNumber, orderId: o.id, token: o.guestAccessToken }]);
+    expect(await service.list(s)).toEqual([{ orderNumber: o.orderNumber, orderId: o.id }]);
+    expect(JSON.stringify(await service.list(s))).not.toContain(o.token);
   });
 
-  it("GS-2 the entry follows the order: a rotated token is what is returned, an expired token hides the entry", async () => {
+  it("GS-2 the entry follows the order: a replaced token hash does not hide it, an expired token does", async () => {
     const s = newSession();
     const o = await mkOrder();
-    await service.append(s, o.orderNumber, o.guestAccessToken!);
-    await prisma.order.update({ where: { id: o.id }, data: { guestAccessToken: `rotated-${o.guestAccessToken}` } });
-    expect((await service.list(s))[0].token).toBe(`rotated-${o.guestAccessToken}`);
+    await service.append(s, o.orderNumber, o.token);
+    await prisma.order.update({
+      where: { id: o.id },
+      data: { guestAccessTokenHash: hashGuestToken(`rotated-${o.token}`) },
+    });
+    expect((await service.list(s))[0].orderId).toBe(o.id);
     await prisma.order.update({
       where: { id: o.id },
       data: { guestAccessTokenExpiresAt: new Date(Date.now() - 1000) },
@@ -191,7 +188,7 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
   it("GS-3 deleting an order deletes its session entries (foreign key, cascade)", async () => {
     const s = newSession();
     const o = await mkOrder();
-    await service.append(s, o.orderNumber, o.guestAccessToken!);
+    await service.append(s, o.orderNumber, o.token);
     await prisma.order.delete({ where: { id: o.id } });
     expect(await prisma.guestSessionEntry.count({ where: { sessionHash: hashSessionId(s) } })).toBe(0);
   });
@@ -201,8 +198,8 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
     const stale = newSession();
     const a = await mkOrder();
     const b = await mkOrder();
-    await service.append(live, a.orderNumber, a.guestAccessToken!);
-    await service.append(stale, b.orderNumber, b.guestAccessToken!);
+    await service.append(live, a.orderNumber, a.token);
+    await service.append(stale, b.orderNumber, b.token);
     await prisma.guestSessionEntry.updateMany({
       where: { sessionHash: hashSessionId(stale) },
       data: { expiresAt: new Date(Date.now() - 1000) },
@@ -211,5 +208,53 @@ describeWithDatabase("GuestSessionsService (real PostgreSQL, concurrent)", () =>
     expect(r.deleted).toBeGreaterThanOrEqual(1);
     expect(await prisma.guestSessionEntry.count({ where: { sessionHash: hashSessionId(stale) } })).toBe(0);
     expect(await prisma.guestSessionEntry.count({ where: { sessionHash: hashSessionId(live) } })).toBe(1);
+  });
+});
+
+describeWithDatabase("guest token hash on real PostgreSQL", () => {
+  const prisma = createPrismaClient();
+  const tag = `gh${Date.now()}`;
+  const base = { customerName: "c", shippingAddress: "a", subtotal: 1, totalAmount: 1 };
+  beforeAll(() => prisma.$connect());
+  afterAll(async () => {
+    await prisma.order.deleteMany({ where: { orderNumber: { startsWith: tag } } });
+    await prisma.$disconnect();
+  });
+
+  it("GH-1 the stored value is the hash, the unique index refuses a second order with the same hash", async () => {
+    const token = "t".repeat(64);
+    const a = await prisma.order.create({
+      data: { ...base, orderNumber: `${tag}-a`, guestAccessTokenHash: hashGuestToken(token) },
+    });
+    expect(a.guestAccessTokenHash).toBe(hashGuestToken(token));
+    expect(a.guestAccessTokenHash).not.toBe(token);
+    await expect(
+      prisma.order.create({ data: { ...base, orderNumber: `${tag}-b`, guestAccessTokenHash: hashGuestToken(token) } }),
+    ).rejects.toMatchObject({ code: "P2002" });
+  });
+
+  it("GH-2 session ownership: a live entry opens the order through the service, another session does not", async () => {
+    const { OrdersService } = await import("../orders/orders.service");
+    const service = new OrdersService(prisma as never, { record: jest.fn(), recordStrict: jest.fn() } as never);
+    const token = "u".repeat(64);
+    const o = await prisma.order.create({
+      data: {
+        ...base,
+        orderNumber: `${tag}-s`,
+        guestAccessTokenHash: hashGuestToken(token),
+        guestAccessTokenExpiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+    const sessions = new GuestSessionsService(prisma as never);
+    const mine = sid();
+    const other = sid();
+    await sessions.append(mine, o.orderNumber, token);
+    await expect(service.findOne(o.orderNumber, { guestSessionHash: hashSessionId(mine) })).resolves.toMatchObject({
+      id: o.id,
+    });
+    await expect(service.findOne(o.orderNumber, { guestSessionHash: hashSessionId(other) })).rejects.toThrow();
+    await expect(service.findOne(o.orderNumber, { guestAccessToken: token })).resolves.toMatchObject({ id: o.id });
+    await expect(service.findOne(o.orderNumber, { guestAccessToken: "x".repeat(64) })).rejects.toThrow();
+    await prisma.guestSessionEntry.deleteMany({ where: { sessionHash: hashSessionId(mine) } });
   });
 });

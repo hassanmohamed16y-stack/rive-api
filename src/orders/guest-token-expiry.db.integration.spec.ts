@@ -1,4 +1,5 @@
 import { NotFoundException } from "@nestjs/common";
+import { hashGuestToken } from "../common/utils/order-ownership";
 import { PaymentMethod, ProductStatus, Size } from "../generated/prisma/client";
 import { OrdersService } from "./orders.service";
 import { createPrismaClient } from "../prisma/client-factory";
@@ -97,10 +98,28 @@ describeWithDatabase("guest token expiry (real PostgreSQL)", () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it("X-04 an idempotent replay returns the same order (and its token); a signed-in user's order has no guest token and no expiry", async () => {
+  it("X-04 an idempotent replay returns the same order with a fresh token (only a hash is stored); the old token stops working, the new one works, the expiry is unchanged", async () => {
     const a = await place("x04");
+    const before = await prisma.order.findUniqueOrThrow({ where: { id: a.id } });
     const b = await place("x04");
     expect(b.id).toBe(a.id);
-    expect(b.guestAccessToken).toBe(a.guestAccessToken);
+    expect(b.guestAccessToken).toMatch(/^[0-9a-f]{64}$/);
+    expect(b.guestAccessToken).not.toBe(a.guestAccessToken);
+    const after = await prisma.order.findUniqueOrThrow({ where: { id: a.id } });
+    expect(after.guestAccessTokenHash).toBe(hashGuestToken(b.guestAccessToken));
+    expect(after.guestAccessTokenExpiresAt).toEqual(before.guestAccessTokenExpiresAt);
+    await expect(orders.findOne(a.orderNumber, { guestAccessToken: a.guestAccessToken })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(orders.findOne(a.orderNumber, { guestAccessToken: b.guestAccessToken })).resolves.toMatchObject({
+      id: a.id,
+    });
+  });
+
+  it("X-05 the database holds the hash only: the plain token appears in no column of the order row", async () => {
+    const a = await place("x05");
+    const row = await prisma.order.findUniqueOrThrow({ where: { id: a.id } });
+    expect(row.guestAccessTokenHash).toBe(hashGuestToken(a.guestAccessToken));
+    expect(JSON.stringify(row)).not.toContain(a.guestAccessToken);
   });
 });

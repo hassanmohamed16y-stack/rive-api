@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { hashGuestToken } from "../common/utils/order-ownership";
 import { OrderStatus, PaymentMethod, PaymentStatus } from "../generated/prisma/client";
 import { OrdersService, isTransferMethod } from "./orders.service";
 
@@ -8,7 +9,7 @@ describe("Transfer payments (InstaPay / Vodafone Cash)", () => {
     id: "ord_1",
     orderNumber: "RIV-1",
     userId: null,
-    guestAccessToken: "guest-token-123",
+    guestAccessTokenHash: hashGuestToken("guest-token-123"),
     guestAccessTokenExpiresAt: new Date(Date.now() + 86_400_000),
     paymentMethod: PaymentMethod.INSTAPAY,
     status: OrderStatus.PENDING,

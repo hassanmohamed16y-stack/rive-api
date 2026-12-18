@@ -389,7 +389,8 @@ model Order {
   guestSessionEntries  GuestSessionEntry[]
   orderNumber          String        @unique
   idempotencyKey       String?       @unique
-  guestAccessToken     String?       @unique
+  /// SHA-256 (hex) of the guest order access token. The token itself is returned once at creation and never stored. Migration 20261223000000_guest_token_hash.
+  guestAccessTokenHash String?       @unique
   /// When the guest access token stops working (campaign 2). NULL = a token issued before this column existed: it keeps working until a
   /// deliberate backfill gives it a date (see docs/GUEST_TOKEN_EXPIRY.md). Migration 20261118000000_guest_token_expiry.
   guestAccessTokenExpiresAt DateTime?

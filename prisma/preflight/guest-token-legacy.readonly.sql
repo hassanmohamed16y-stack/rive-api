@@ -4,7 +4,7 @@
 -- 1. How many guest orders carry a token that never expires?
 SELECT count(*) AS legacy_never_expire
   FROM "Order"
- WHERE "userId" IS NULL AND "guestAccessToken" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL;
+ WHERE "userId" IS NULL AND "guestAccessTokenHash" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL;
 
 -- 2. Age distribution (how many would expire at once under each option)
 SELECT CASE
@@ -16,11 +16,11 @@ SELECT CASE
        count(*) AS orders,
        count(*) FILTER (WHERE "status" IN ('PENDING','CONFIRMED','PAID','PROCESSING','SHIPPED')) AS still_open
   FROM "Order"
- WHERE "userId" IS NULL AND "guestAccessToken" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL
+ WHERE "userId" IS NULL AND "guestAccessTokenHash" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL
  GROUP BY 1 ORDER BY 1;
 
 -- 3. Open orders whose customer may still need the token (retry payment / upload transfer proof / cancel)
 SELECT count(*) AS open_orders_needing_token
   FROM "Order"
- WHERE "userId" IS NULL AND "guestAccessToken" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL
+ WHERE "userId" IS NULL AND "guestAccessTokenHash" IS NOT NULL AND "guestAccessTokenExpiresAt" IS NULL
    AND "status" IN ('PENDING','CONFIRMED','PAID','PROCESSING','SHIPPED');

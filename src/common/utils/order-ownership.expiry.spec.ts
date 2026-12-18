@@ -1,9 +1,9 @@
-import { GUEST_TOKEN_TTL_DAYS, guestTokenExpiryFrom, isOrderOwnedByActor } from "./order-ownership";
+import { GUEST_TOKEN_TTL_DAYS, guestTokenExpiryFrom, hashGuestToken, isOrderOwnedByActor } from "./order-ownership";
 
 const T = "a".repeat(64);
 const guestOrder = (expires?: Date | null) => ({
   userId: null,
-  guestAccessToken: T,
+  guestAccessTokenHash: hashGuestToken(T),
   guestAccessTokenExpiresAt: expires,
 });
 const now = new Date("2026-11-16T12:00:00Z");
@@ -28,7 +28,9 @@ describe("guest token expiry (campaign 2)", () => {
   it("E-03 P2-B-004: a token with no expiry date is treated as expired (the owner confirmed there is no legacy data to protect)", () => {
     expect(isOrderOwnedByActor(guestOrder(null), { guestAccessToken: T }, now)).toBe(false);
     expect(isOrderOwnedByActor(guestOrder(undefined), { guestAccessToken: T }, now)).toBe(false);
-    expect(isOrderOwnedByActor({ userId: null, guestAccessToken: T }, { guestAccessToken: T }, now)).toBe(false);
+    expect(
+      isOrderOwnedByActor({ userId: null, guestAccessTokenHash: hashGuestToken(T) }, { guestAccessToken: T }, now),
+    ).toBe(false);
     // a dated token still works
     expect(isOrderOwnedByActor(guestOrder(new Date(now.getTime() + 1000)), { guestAccessToken: T }, now)).toBe(true);
   });
@@ -36,14 +38,14 @@ describe("guest token expiry (campaign 2)", () => {
   it("E-04 expiry never affects a signed-in owner, and an expired guest token cannot be used by a signed-in stranger", () => {
     expect(
       isOrderOwnedByActor(
-        { userId: "u1", guestAccessToken: null, guestAccessTokenExpiresAt: new Date(0) },
+        { userId: "u1", guestAccessTokenHash: null, guestAccessTokenExpiresAt: new Date(0) },
         { userId: "u1" },
         now,
       ),
     ).toBe(true);
     expect(
       isOrderOwnedByActor(
-        { userId: "u1", guestAccessToken: T, guestAccessTokenExpiresAt: null },
+        { userId: "u1", guestAccessTokenHash: hashGuestToken(T), guestAccessTokenExpiresAt: null },
         { userId: "u2", guestAccessToken: T },
         now,
       ),

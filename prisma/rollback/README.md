@@ -12,6 +12,7 @@ Migrations older than `20261106120000_order_paymob_order_id` (the first ones, wr
 
 | # | Migration | Rollback file | What is lost |
 |---|---|---|---|
+| 39 | `20261223000000_guest_token_hash` | `20261223000000_guest_token_hash.down.sql` | the stored hashes cannot be turned back into tokens: the restored plain column is empty and every guest order token issued before the rollback stops working (guests can still look an order up by number and phone). Orders are untouched. Roll the application back at the same time. |
 | 38 | `20261222000200_visit_counter` | `20261222000200_visit_counter.down.sql` | every stored visit count. Orders, customers and everything else are untouched; the dashboard visit card shows "no data". |
 | 37 | `20261222000100_low_stock_alert_state` | `20261222000100_low_stock_alert_state.down.sql` | the memory of which variants were already announced (the next run would announce every low variant again once). |
 | 36 | `20261222000000_admin_notification_read` | `20261222000000_admin_notification_read.down.sql` | the "read" marks of single notifications (they show as unread again unless "mark all" was used). Notifications themselves are untouched. |

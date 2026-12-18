@@ -4,6 +4,7 @@
  *   P2-A-010    the shipping address is locked once the order is paid / shipped / delivered
  *   P2-C-001    payment proof: compare-and-set BEFORE the upload; never replaced once the order moved on
  */
+import { hashGuestToken } from "../common/utils/order-ownership";
 import { ForbiddenException } from "@nestjs/common";
 import { OrderStatus, PaymentMethod, PaymentStatus } from "../generated/prisma/client";
 import { AdminOrdersController } from "./admin-orders.controller";
@@ -112,7 +113,7 @@ describe("P2-C-001 payment proof upload", () => {
     id: "o1",
     orderNumber: "RIV-1",
     userId: null,
-    guestAccessToken: "tok",
+    guestAccessTokenHash: hashGuestToken("tok"),
     guestAccessTokenExpiresAt: new Date(Date.now() + 86_400_000),
     paymentMethod: PaymentMethod.INSTAPAY,
     status: OrderStatus.PENDING,
