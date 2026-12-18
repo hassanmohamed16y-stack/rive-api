@@ -4,6 +4,8 @@
 # and removes the cluster at the end. It never reads DATABASE_URL or any .env, never connects anywhere else, and never touches Prisma.
 # Usage: PG_BIN=/usr/lib/postgresql/16/bin bash scripts/test-migrations-local.sh
 set -euo pipefail
+# Locale-independent: the cluster and every client use C.UTF-8 whatever the caller's shell has set (the SQL fixtures contain Arabic text).
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
 PG_BIN="${PG_BIN:-/usr/lib/postgresql/16/bin}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
@@ -11,7 +13,7 @@ SOCK="$TMP/sock"; DATA="$TMP/data"; mkdir -p "$SOCK"
 # PostgreSQL refuses to run as root: when this script is root, the server (only the server) runs as the existing "postgres" user.
 AS=(); if [[ "$(id -u)" == 0 ]]; then chmod 755 "$TMP"; chown postgres "$SOCK" "$TMP"; AS=(runuser -u postgres --); fi
 trap '"${AS[@]}" "$PG_BIN/pg_ctl" -D "$DATA" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
-"${AS[@]}" "$PG_BIN/initdb" -D "$DATA" -A trust -U postgres >/dev/null
+"${AS[@]}" "$PG_BIN/initdb" -D "$DATA" -A trust -U postgres -E UTF8 --locale=C.UTF-8 >/dev/null
 "${AS[@]}" "$PG_BIN/pg_ctl" -D "$DATA" -o "-c listen_addresses='' -c unix_socket_directories=$SOCK" -w -l "$TMP/pg.log" start >/dev/null
 DBNAME=rive_mig
 psqlc() { "$PG_BIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -U postgres -d "$DBNAME" "$@"; }
